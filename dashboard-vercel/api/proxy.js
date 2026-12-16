@@ -1,5 +1,8 @@
-// Proxy serverless: browser (HTTPS) -> API head (HTTP/Vultr)
+// Proxy serverless: browser (HTTPS na Vercel) -> API head (Vultr)
+// BACKEND_URL e opcional (default: head de Sao Paulo)
 const BACKEND = process.env.BACKEND_URL || "http://216.238.120.245:8000";
+
+export const maxDuration = 30; // margem para cold-start do Mongo no head
 
 export default async function handler(req, res) {
   const alvo = BACKEND + req.url;
@@ -12,7 +15,9 @@ export default async function handler(req, res) {
   try {
     const r = await fetch(alvo, opt);
     const text = await r.text();
-    res.status(r.status).setHeader("content-type", r.headers.get("content-type") || "application/json").send(text);
+    res.status(r.status)
+       .setHeader("content-type", r.headers.get("content-type") || "application/json")
+       .send(text);
   } catch (e) {
     res.status(502).json({ erro: "backend inacessivel", detalhe: String(e).slice(0, 120) });
   }
