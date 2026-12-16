@@ -1,0 +1,100 @@
+<!DOCTYPE html><html lang="pt-br"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RFB CHECKER // terminal</title>
+<style>
+:root{--verde:#00ff41;--verde2:#00b32d;--fundo:#050805;--painel:#0a120a;--borda:#123312;--txt:#c8ffc8;--cinza:#5a7a5a;--amarelo:#ffd24a;--vermelho:#ff5252}
+*{margin:0;box-sizing:border-box;font-family:'JetBrains Mono','Courier New',monospace}
+body{background:var(--fundo);color:var(--txt);min-height:100vh;padding:14px;
+background-image:radial-gradient(circle at 25% 25%,#0a1a0a 0%,transparent 50%),radial-gradient(circle at 75% 75%,#081408 0%,transparent 50%)}
+a{color:var(--verde)}input,select,textarea,button{background:#061006;border:1px solid var(--borda);color:var(--txt);padding:8px 10px;border-radius:3px;font-size:13px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--verde);box-shadow:0 0 8px #00ff4133}
+button{cursor:pointer;transition:.15s}button:hover{background:#0d200d;box-shadow:0 0 10px #00ff4122}
+.painel{background:var(--painel);border:1px solid var(--borda);border-radius:4px;padding:14px;margin-bottom:14px;position:relative}
+.painel::before{content:'▚';position:absolute;top:6px;right:10px;color:var(--borda);font-size:10px}
+h1{font-size:20px;letter-spacing:2px;text-shadow:0 0 10px #00ff4155;margin-bottom:4px}
+h2{font-size:13px;color:var(--verde);margin-bottom:10px;letter-spacing:1px}
+h2::before{content:'> '}
+.cinza{color:var(--cinza);font-size:11px}
+.ok{color:var(--verde)}erro{color:var(--vermelho)}.err{color:var(--vermelho)}.warn{color:var(--amarelo)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{color:var(--verde2);text-align:left;border-bottom:1px solid var(--borda);padding:6px;position:sticky;top:0;background:var(--painel)}
+td{padding:5px 6px;border-bottom:1px solid #0d1a0d}
+tr:hover td{background:#0d1a0d}
+.barra{height:10px;background:#061006;border:1px solid var(--borda);border-radius:2px;overflow:hidden}
+.barra>div{height:100%;background:linear-gradient(90deg,var(--verde2),var(--verde));box-shadow:0 0 8px #00ff4166;transition:width .5s}
+.tag{display:inline-block;padding:1px 7px;border-radius:2px;font-size:10px;border:1px solid}
+.tag.ok{border-color:var(--verde2)}.tag.err{border-color:var(--vermelho);color:var(--vermelho)}.tag.pen{border-color:var(--cinza);color:var(--cinza)}
+.grid{display:grid;grid-template-columns:1fr 1.6fr;gap:14px}@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.filtro{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.filtro input,.filtro select{width:auto;min-width:90px}
+#app{display:none}.login-box{max-width:420px;margin:12vh auto}
+.led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 6px var(--verde);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.4}}
+.scroll{max-height:520px;overflow:auto}
+</style></head><body>
+<div id="login" class="painel login-box">
+<h1>[ RFB CHECKER ]</h1><p class="cinza">consulta de restituicao irpf // terminal de operacoes</p><br>
+<h2>autenticacao</h2>
+<input id="luser" placeholder="usuario" style="width:100%;margin-bottom:8px">
+<input id="lsenha" type="password" placeholder="senha" style="width:100%;margin-bottom:8px">
+<button onclick="entrar()">entrar</button> <button onclick="registrar()">registrar</button>
+<p id="lmsg" class="cinza"></p>
+</div>
+<div id="app">
+<div class="painel"><div style="display:flex;justify-content:space-between;align-items:center">
+<div><h1>[ RFB CHECKER ]</h1><p class="cinza"><span class="led"></span> operador: <span id="uuser"></span> :: <span id="upapel"></span></p></div>
+<div style="text-align:right"><p class="cinza">fila: <span id="sstat">-</span></p><button onclick="logout()" style="margin-top:4px">sair</button></div>
+</div></div>
+<div class="grid">
+<div>
+<div class="painel"><h2>nova lista</h2>
+<input id="nome" placeholder="nome da lista" style="width:100%;margin-bottom:8px">
+<select id="exercicio" style="width:100%;margin-bottom:8px"></select>
+<textarea id="cpfs" rows="7" placeholder="um cpf por linha&#10;03480104436&#10;00027939030;19/07/1984   <- com data (opcional)" style="width:100%"></textarea>
+<p class="cinza">com data = pula o bdcomp na hora da consulta</p>
+<button onclick="criarLista()" style="width:100%;margin-top:8px">> enviar para a fila</button>
+<p id="lmsg2"></p></div>
+<div class="painel"><h2>listas</h2><div id="listas" class="scroll">carregando...</div></div>
+</div>
+<div>
+<div class="painel"><h2>resultados <span class="cinza">// filtros inteligentes</span></h2>
+<div class="filtro">
+<select id="fstatus"><option value="">status: todos</option><option>concluido</option><option>erro</option><option>pendente</option><option>processando</option></select>
+<select id="fclass"><option value="">classificacao: todas</option><option>A_RESTITUIR</option><option>A_PAGAR</option><option>SEM_SALDO</option><option>NAO_ENCONTRADA</option><option>BLOQUEADO</option><option>OUTRO</option></select>
+<input id="flote" placeholder="lote" size="6"><input id="fbanco" placeholder="banco" size="8">
+<input id="fvalor" placeholder="valor >= " size="9"><input id="fdde" placeholder="disp de" size="11"><input id="fdate" placeholder="disp ate" size="11">
+<input id="fq" placeholder="busca cpf/nome" size="16"><button onclick="carregarItens()">filtrar</button><button onclick="exportCSV()">csv</button>
+</div><div id="finfo" class="cinza"></div>
+<div class="scroll"><table id="tab"><thead><tr><th>cpf</th><th>class</th><th>nome</th><th>lote</th><th>liberacao</th><th>situacao</th><th>valor</th><th>chave pix</th></tr></thead><tbody id="tbody"><tr><td colspan="8" class="cinza">selecione uma lista</td></tr></tbody></table></div>
+</div>
+<div class="painel" id="paineladmin" style="display:none"><h2>admin // usuarios</h2><div id="adminbox" class="cinza"></div></div>
+</div></div>
+<script>
+let TOKEN=localStorage.getItem('tok')||'',USUARIO=localStorage.getItem('usr')||'',PAPEL=localStorage.getItem('papel')||'',LISTA=null,ULTIMAS='';
+const $=id=>document.getElementById(id);
+const esc=s=>(s??'').toString().replace(/</g,'&lt;');
+async function api(path,opts={}){opts.headers=Object.assign({'x-token':TOKEN,'Content-Type':'application/json'},opts.headers||{});const r=await fetch(path,opts);if(r.status===401){logout();throw new Error('token invalido')}return r.json()}
+function logout(){TOKEN='';localStorage.clear();location.reload()}
+async function entrar(){const r=await(await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:$('luser').value.trim(),senha:$('lsenha').value})})).json();if(r.ok){TOKEN=r.token;USUARIO=r.usuario;PAPEL=r.papel;localStorage.setItem('tok',TOKEN);localStorage.setItem('usr',USUARIO);localStorage.setItem('papel',PAPEL);iniciar()}else $('lmsg').textContent=r.erro}
+async function registrar(){const r=await(await fetch('/api/auth/registrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:$('luser').value.trim(),senha:$('lsenha').value})})).json();if(r.ok){$('lmsg').innerHTML='<span class="ok">registrado — entrando</span>';entrar()}else $('lmsg').textContent=r.erro}
+function iniciar(){$('login').style.display='none';$('app').style.display='block';$('uuser').textContent=USUARIO;$('upapel').textContent=PAPEL;const y=new Date().getFullYear();for(let i=y;i>=2008;i--){const o=document.createElement('option');o.textContent=i;$('exercicio').appendChild(o)}$('exercicio').value=y;if(PAPEL==='admin')$('paineladmin').style.display='block';carregarListas();carregarStats();setInterval(()=>{carregarStats();if(LISTA)carregarItens(true)},6000)}
+async function carregarStats(){try{const s=await api('/api/stats');$('sstat').textContent=`pendentes ${s.pendentes} | processando ${s.processando}`}catch(e){}}
+async function carregarListas(){const ls=await api('/api/listas');$('listas').innerHTML=ls.length?ls.map(l=>`<div style="padding:6px 0;border-bottom:1px solid #0d1a0d;cursor:pointer" onclick="abrir('${l.id}')">
+<b>${esc(l.nome)}</b> <span class="cinza">${l.usuario}</span><br>
+<div class="barra"><div style="width:${l.total?Math.round(l.processados/l.total*100):0}%"></div></div>
+<span class="cinza">${l.processados}/${l.total} ${l.status==='concluida'?'[concluida]':''} ${l.criado}</span></div>`).join(''):'<p class="cinza">nenhuma lista</p>'}
+async function criarLista(){const linhas=$('cpfs').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[;,\t]/);const cpf=p[0].replace(/\D/g,'');return p[1]?{cpf,data_nascimento:p[1].trim()}:{cpf}}).filter(x=>x.cpf.length===11);
+if(!linhas.length){$('lmsg2').innerHTML='<span class="err">nenhum cpf valido</span>';return}
+const r=await api('/api/listas',{method:'POST',body:JSON.stringify({nome:$('nome').value||('lista '+new Date().toLocaleString()),exercicio:$('exercicio').value,itens:linhas})});
+$('lmsg2').innerHTML=r.ok?`<span class="ok">lista na fila: ${r.total} cpfs</span>`:'erro';$('cpfs').value='';carregarListas();abrir(r.lista_id)}
+let ITENS=[];
+async function abrir(id){LISTA=id;carregarItens()}
+async function carregarItens(auto){if(!LISTA)return;const p=new URLSearchParams();['status','classificacao','lote','banco','valor_min','disp_de','disp_ate','q'].forEach(k=>{const v=$('f'+(k==='disp_de'?'dde':k==='disp_ate'?'date':k)).value;if(v)p.set(k,v)});p.set('limite','2000');
+const [det,itens]=await Promise.all([api('/api/listas/'+LISTA),api('/api/listas/'+LISTA+'/itens?'+p.toString())]);
+ITENS=itens;$('finfo').textContent=`${det.nome} :: ${det.processados}/${det.total} :: ${JSON.stringify(det.resumo.por_status)} :: ${JSON.stringify(det.resumo.por_classificacao)}`;
+$('tbody').innerHTML=itens.length?itens.map(i=>`<tr><td>${esc(i.cpf)}</td><td><span class="tag ${i.classificacao==='A_RESTITUIR'?'ok':''}">${esc(i.classificacao||'-')}</span></td><td>${esc(i.nome||'-')}</td><td>${esc(i.lote||'-')}</td><td>${esc(i.data_disp||'-')}</td><td>${esc((i.situacao||'-').replace(/<[^>]*>/g,'').slice(0,60))}</td><td>${i.valor_corrigido!=null?('R$ '+i.valor_corrigido):'-'}</td><td>${esc(i.chave_pix||'-')}</td></tr>`).join(''):`<tr><td colspan="8" class="cinza">${auto?'sem mudancas':'nenhum item (aguardando workers)'}</td></tr>`;
+if(!auto)carregarListas()}
+function exportCSV(){const csv='cpf;status;class;nome;lote;liberacao;situacao;valor;chave_pix\n'+ITENS.map(i=>[i.cpf,i.status,i.classificacao,i.nome,i.lote,i.data_disp,(i.situacao||'').replace(/<[^>]*>/g,''),i.valor_corrigido,i.chave_pix].join(';')).join('\n');const a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='resultados.csv';a.click()}
+if(TOKEN)iniciar();else $('login').style.display='block';
+(async()=>{try{const d=await(await fetch('/v1/exercicios')).json();const s=$('exercicio');if(s.options.length===0)d.exercicios.forEach(y=>{const o=document.createElement('option');o.textContent=y;s.appendChild(o)})}catch(e){}})();
+</script></body></html>
