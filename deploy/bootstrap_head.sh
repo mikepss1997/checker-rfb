@@ -7,7 +7,7 @@ chmod 600 /root/.ssh/authorized_keys
 cd /opt
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-venv git curl libgtk-3-0 libdbus-glib-1-2 libxt6 libx11-xcb1 libxss1 xdg-utils wget fonts-liberation >/dev/null
-if [ ! -d checker-restituicao ]; then git clone https://github.com/mikepss1997/checker-restituicao.git; fi
+if [ ! -d checker-restituicao ]; then git clone https://github.com/mikepss1997/checker-rfb.git; fi
 cd checker-restituicao && git pull --ff-only 2>/dev/null || true
 python3 -m venv .venv
 ./.venv/bin/pip install -r requirements.txt || ./.venv/bin/pip install -r requirements.txt
