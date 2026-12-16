@@ -16,6 +16,7 @@ sed -e 's|__PLACEHOLDER__|'"'"'""'"'"'|' deploy/checker-head.service > /etc/syst
 env | grep -E '^(GEMINI_API_KEY|BDCOMP_API_KEY|TWOCAPTCHA_API_KEY|MONGO_URI|MONGO_DB|ADMIN_USER|ADMIN_SENHA)=' | while IFS='=' read -r k v; do
   sed -i "s|^Environment=$k=.*|Environment=$k=$v|" /etc/systemd/system/checker.service
 done
+ufw allow 22/tcp && ufw allow 8000/tcp
 systemctl daemon-reload
 systemctl enable --now checker
 echo HEAD-NO-AR
