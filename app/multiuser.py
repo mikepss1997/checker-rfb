@@ -78,7 +78,7 @@ def login(usuario: str, senha: str) -> dict:
     if not u or u["senha_hash"] != _hash(senha):
         return {"ok": False, "erro": "credenciais invalidas"}
     token = secrets.token_hex(24)
-    exp = _agora() + timedelta(days=30)
+    exp = datetime.utcnow() + timedelta(days=30)
     db().usuarios.update_one({"_id": u["_id"]},
                              {"$set": {"token": token, "token_exp": exp}})
     return {"ok": True, "token": token, "papel": u["papel"], "usuario": usuario}
@@ -91,8 +91,11 @@ def auth(token: str) -> dict | None:
     if not u:
         return None
     exp = u.get("token_exp")
-    if exp and exp < _agora():
-        return None
+    if exp:
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp < _agora():
+            return None
     return {"usuario": u["usuario"], "papel": u.get("papel", "user")}
 
 
