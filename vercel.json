@@ -1,0 +1,12 @@
+{
+  "builds": [
+    { "src": "dashboard-vercel/index.html", "use": "@vercel/static" },
+    { "src": "dashboard-vercel/api/proxy.js", "use": "@vercel/node" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/dashboard-vercel/api/proxy.js" },
+    { "src": "/worker/(.*)", "dest": "/dashboard-vercel/api/proxy.js" },
+    { "src": "/health", "dest": "/dashboard-vercel/api/proxy.js" },
+    { "src": "/(.*)", "dest": "/dashboard-vercel/index.html" }
+  ]
+}
