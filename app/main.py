@@ -35,6 +35,11 @@ logging.basicConfig(
 )
 log = logging.getLogger("checker.api")
 
+app = FastAPI(
+    title="Checker Restituicao IRPF",
+    version="1.0.0",
+    description="Consulta automatica de restituicao (RFB) com data de nascimento via BDComp e captcha via 2captcha.",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -42,11 +47,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app = FastAPI(
-    title="Checker Restituicao IRPF",
-    version="1.0.0",
-    description="Consulta automatica de restituicao (RFB) com data de nascimento via BDComp e captcha via 2captcha.",
-)
 
 
 @app.on_event("startup")
