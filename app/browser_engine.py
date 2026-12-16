@@ -240,9 +240,9 @@ class BrowserWorker:
     async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
                         timeout_consulta_s: int = 90) -> dict:
         try:
-    from camoucore.camoucat.async_api import AsyncCamoufox as Camoufox
-except ImportError:
-    from camoufox.async_api import Camoufox
+            from camoucore.camoucat.async_api import AsyncCamoufox as Camoufox
+        except ImportError:
+            from camoufox.async_api import Camoufox
         from hcaptcha_challenger import AgentV, AgentConfig
 
         proxy_cfg = self._proxy_config()
