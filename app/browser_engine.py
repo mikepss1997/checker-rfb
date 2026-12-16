@@ -1,0 +1,395 @@
+"""Motor de consulta via app real da RFB (camoufox + hcaptcha-challenger + Gemini).
+
+Arquitetura vencedora (validada E2E com HTTP 200):
+1. camoufox (anti-detect Firefox) — IP DIRETO da box (limpo -> passkey silencioso)
+2. Campos preenchidos com digitação verificada dígito-a-dígito (read-back no
+   input nativo `flt-text-editing` do Flutter web)
+3. hsw.js injetado na página (proof-of-work correto no getcaptcha/checkcaptcha)
+4. Checkbox clicado via RoboticArm do agente; se não vier passkey, o agente
+   resolve os desafios (grids/select/drag) com Gemini
+5. Token detectado pela textarea `h-captcha-response` (Firefox não expõe o
+   global hcaptcha)
+6. CONSULTAR clicado após o overlay fechar; resposta oficial capturada via
+   route interception (`await resp.text()`)
+
+Proxy opcional via PROXY_URL_TEMPLATE (para escala com IPs residenciais).
+"""
+
+import asyncio
+import base64
+import logging
+import random
+import re
+import secrets
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+from curl_cffi import requests as cr
+
+log = logging.getLogger("checker.browser")
+
+APP = "https://www.restituicao.receita.fazenda.gov.br/"
+BRIDGE_PORT_BASE = 18200
+MOUSE_POS = (40, 40)
+
+
+def _hsw_js_url_template(base_assets: str) -> str:
+    return f"{base_assets}static/hsw.js"
+
+
+class BrowserWorker:
+    """Um worker = um perfil persistente + fluxo completo no app real."""
+
+    def __init__(self, worker_id: int, gemini_key: str, perfil_base: Path,
+                 proxy_template: str = "", twocaptcha_key: str = ""):
+        self.worker_id = worker_id
+        self.gemini_key = gemini_key
+        self.twocaptcha_key = twocaptcha_key
+        self.perfil_base = perfil_base
+        self.perfil_base.mkdir(parents=True, exist_ok=True)
+        self.proxy_template = proxy_template
+        self.port = BRIDGE_PORT_BASE + worker_id
+        self.bridge = None
+        self._run_counter = 0
+
+    def _perfil_para_run(self) -> Path:
+        """Perfil FRESCO por consulta: hCaptcha confia em sessao nova + IP limpo
+        (passkey silencioso). Perfis antigos acumulam estado que puxa desafios."""
+        self._run_counter += 1
+        p = self.perfil_base / f"run{self._run_counter}"
+        # mantem apenas os 2 perfis mais recentes no disco
+        runs = sorted(self.perfil_base.glob("run*"), key=lambda x: x.stat().st_mtime)
+        for old in runs[:-2]:
+            import shutil
+            shutil.rmtree(old, ignore_errors=True)
+        return p
+
+    # -------------------------------------------------- proxy (opcional)
+    def _proxy_config(self):
+        if not self.proxy_template:
+            return None
+        u = urlparse(self.proxy_template)
+        pw = u.password or ""
+        if "{session}" not in pw:
+            pw = re.sub(r"hardsession-[A-Za-z0-9_\-]*$", "hardsession-{session}", pw)
+        sessao = secrets.token_hex(4)
+        self._sessao_atual = sessao
+        self._user, self._host, self._port = u.username, u.hostname, u.port or 1080
+        self._pass_sessao = pw.format(session=sessao)
+        if u.scheme.startswith("socks"):
+            # chromium/bridge: HTTP local -> SOCKS5
+            self._subir_bridge()
+            return {"server": f"http://127.0.0.1:{self.port}"}
+        return {"server": f"{u.scheme}://{u.hostname}:{u.port or 80}",
+                "username": self._user, "password": self._pass_sessao}
+
+    def _subir_bridge(self):
+        self._derrubar_bridge()
+        self.bridge = subprocess.Popen(
+            [sys.executable, str(Path(__file__).parent.parent / "tools" / "bridge_socks.py"),
+             str(self.port), self._user, self._pass_sessao],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+
+    def _derrubar_bridge(self):
+        if self.bridge:
+            self.bridge.terminate()
+            self.bridge = None
+
+    # -------------------------------------------------- helpers async
+    @staticmethod
+    def _digitos(v):
+        return "".join(c for c in (v or "") if c.isdigit())
+
+    async def _input_ativo(self, page):
+        try:
+                async def _input_ativo_eval(page):
+                    return await page.evaluate("""() => {
+                        const e = document.activeElement;
+                        if (e && e.tagName === 'INPUT' && e.classList.contains('flt-text-editing'))
+                            return {val: e.value, ok: true};
+                        const el = document.querySelector('input.flt-text-editing');
+                        return {val: el ? el.value : null, ok: false};
+                    }""")
+
+                try:
+                    return await asyncio.wait_for(_input_ativo_eval(page), timeout=10)
+                except Exception:
+                    return {"val": None, "ok": False}
+        except Exception:
+            return {"val": None, "ok": False}
+
+    async def _digitar_verificado(self, page, x, y, texto_digitos, max_tent=4):
+        """Digita o campo inteiro (sem micro-retries que corrompem a mascara do
+        Flutter), verifica por read-back e repete o campo inteiro se vier errado."""
+        for tent in range(1, max_tent + 1):
+            try:
+                await page.evaluate(
+                    "() => { const e = document.activeElement; if (e && e.blur) e.blur(); }")
+                await asyncio.sleep(0.35)
+            except Exception:
+                pass
+            await page.mouse.click(x, y)
+            focou = False
+            for _ in range(24):
+                if (await self._input_ativo(page))["ok"]:
+                    focou = True
+                    break
+                await asyncio.sleep(0.25)
+            if not focou:
+                continue
+            await asyncio.sleep(random.uniform(0.3, 0.6))
+            await page.keyboard.press("Control+a")
+            await page.keyboard.press("Delete")
+            await asyncio.sleep(0.25)
+            # digita tudo de uma vez (delay humano); a mascara insere separadores
+            await page.keyboard.type(texto_digitos, delay=random.randint(120, 190))
+            await asyncio.sleep(0.7)
+            val = (await self._input_ativo(page))["val"] or ""
+            if self._digitos(val) == texto_digitos:
+                return True
+            log.info("campo tent %d veio '%s' — limpando e repetindo", tent, val[:20])
+        return False
+
+    async def _bezier(self, page, tx, ty):
+        global MOUSE_POS
+        sx, sy = MOUSE_POS
+        dist = ((tx - sx) ** 2 + (ty - sy) ** 2) ** 0.5
+        if dist < 2:
+            return
+        passos = max(10, min(50, int(dist / 9)))
+        cx1 = sx + (tx - sx) * random.uniform(0.2, 0.5) + random.uniform(-30, 30)
+        cy1 = sy + (ty - sy) * random.uniform(0.0, 0.3) + random.uniform(-30, 30)
+        cx2 = sx + (tx - sx) * random.uniform(0.6, 0.9) + random.uniform(-20, 20)
+        cy2 = sy + (ty - sy) * random.uniform(0.6, 0.95) + random.uniform(-20, 20)
+        for i in range(1, passos + 1):
+            t = i / passos
+            te = t * t * (3 - 2 * t)
+            x = (1 - te) ** 3 * sx + 3 * (1 - te) ** 2 * te * cx1 + 3 * (1 - te) * te ** 2 * cx2 + te ** 3 * tx
+            y = (1 - te) ** 3 * sy + 3 * (1 - te) ** 2 * te * cy1 + 3 * (1 - te) * te ** 2 * cy2 + te ** 3 * ty
+            await page.mouse.move(x + random.uniform(-1.5, 1.5), y + random.uniform(-1.5, 1.5))
+            await asyncio.sleep(random.uniform(0.004, 0.016))
+        await page.mouse.move(tx, ty)
+        MOUSE_POS = (tx, ty)
+
+    async def _click(self, page, x=None, y=None, el=None):
+        if el is not None:
+            bb = await el.bounding_box()
+            x = bb["x"] + bb["width"] / 2 + random.uniform(-3, 3)
+            y = bb["y"] + bb["height"] / 2 + random.uniform(-3, 3)
+        await self._bezier(page, x, y)
+        await asyncio.sleep(random.uniform(0.06, 0.18))
+        await page.mouse.down()
+        await asyncio.sleep(random.uniform(0.04, 0.12))
+        await page.mouse.up()
+
+    async def _injetar_hsw(self, page):
+        url = None
+        for f in page.frames:
+            try:
+                u = await f.evaluate(
+                    "performance.getEntriesByType('resource')"
+                    ".map(e=>e.name).filter(n=>n.includes('hsw.js')).pop() || ''")
+                if u:
+                    url = u
+                    break
+            except Exception:
+                pass
+        if not url:
+            return
+        try:
+            await page.evaluate(
+                "u => fetch(u).then(r => r.text()).then(t => (0, eval)(t))", url)
+            ok = await page.evaluate("typeof hsw === 'function'")
+            log.info("hsw injetado: %s", ok)
+        except Exception as e:
+            log.warning("hsw falhou: %s", str(e)[:120])
+
+    async def _token_widget(self, page):
+        try:
+            return await asyncio.wait_for(page.evaluate(
+                """() => {
+                    const t = document.querySelector('textarea[id^="h-captcha-response"]');
+                    if (t && t.value) return t.value;
+                    const g = document.querySelector('textarea[name="g-recaptcha-response"]');
+                    return g && g.value ? g.value : '';
+                }"""), timeout=10)
+        except Exception:
+            return ""
+
+    async def _overlay_fechado(self, page):
+        for _ in range(24):
+            aberto = False
+            for f in page.frames:
+                if "newassets.hcaptcha.com" in f.url:
+                    try:
+                        if await f.locator(".challenge-view").count() > 0:
+                            aberto = True
+                            break
+                    except Exception:
+                        pass
+            if not aberto:
+                return True
+            await asyncio.sleep(0.5)
+        return False
+
+    # -------------------------------------------------- consulta
+    async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
+                        timeout_consulta_s: int = 90) -> dict:
+        from camoucore.camoucat.async_api import AsyncCamoufox as Camoufox
+        from hcaptcha_challenger import AgentV, AgentConfig
+
+        proxy_cfg = self._proxy_config()
+        perfil_run = self._perfil_para_run()
+        capturadas = []
+        try:
+            async with Camoufox(headless=True, geoip=False, humanize=True,
+                                persistent_context=True,
+                                user_data_dir=str(perfil_run),
+                                proxy=proxy_cfg) as ctx:
+                page = await ctx.new_page()
+                await page.set_viewport_size({"width": 1366, "height": 900})
+
+                async def route_handler(route):
+                    u = route.request.url
+                    if "consulta-restituicao/" in u:
+                        try:
+                            resp = await route.fetch()
+                            capturadas.append({"status": resp.status,
+                                               "body": await resp.text()})
+                            await route.fulfill(response=resp)
+                            return
+                        except Exception:
+                            pass
+                    await route.continue_()
+
+                await ctx.route("**/*", route_handler)
+
+                for _g in range(3):
+                    try:
+                        await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
+                        break
+                    except Exception:
+                        await asyncio.sleep(3)
+                else:
+                    return {"status": "ERRO_BROWSER", "erro": "goto falhou"}
+                await page.wait_for_selector("flutter-view", timeout=40000, state="attached")
+                await page.wait_for_timeout(random.randint(9000, 13000))
+                for _ in range(random.randint(2, 4)):
+                    await self._bezier(page, random.randint(400, 1000), random.randint(150, 500))
+                    await asyncio.sleep(random.uniform(0.3, 0.8))
+
+                if not await self._digitar_verificado(page, 683, 160, cpf):
+                    return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
+                await asyncio.sleep(random.uniform(0.8, 1.5))
+                if not await self._digitar_verificado(page, 683, 244, data_nasc_ddmmaaaa):
+                    ult = await self._input_ativo(page)
+                    return {"status": "ERRO_BROWSER",
+                            "erro": f"data nao digitada (campo='{(ult.get('val') or '')[:20]}')"}
+                await asyncio.sleep(random.uniform(1.2, 2.2))
+
+                config = AgentConfig(
+                    GEMINI_API_KEY=self.gemini_key,
+                    CHALLENGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
+                    IMAGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
+                    SPATIAL_POINT_REASONER_MODEL="gemini-3.5-flash-lite",
+                    SPATIAL_PATH_REASONER_MODEL="gemini-3.5-flash-lite",
+                    EXECUTION_TIMEOUT=200,
+                    RESPONSE_TIMEOUT=120,
+                )
+                agent = AgentV(page=page, agent_config=config)
+
+                orig_capture = agent.robotic_arm._capture_spatial_mapping
+
+                async def capture_resiliente(frame_challenge, cache_key, crumb_id):
+                    deadline = time.time() + 180
+                    ultimo = None
+                    while time.time() < deadline:
+                        try:
+                            return await orig_capture(frame_challenge, cache_key, crumb_id)
+                        except Exception as e:
+                            ultimo = e
+                            if await self._token_widget(page):
+                                raise
+                            try:
+                                novo = await agent.robotic_arm.get_challenge_frame_locator()
+                                if novo is not None:
+                                    frame_challenge = novo
+                            except Exception:
+                                pass
+                            await asyncio.sleep(2)
+                    raise ultimo
+
+                agent.robotic_arm._capture_spatial_mapping = capture_resiliente
+
+                await agent.robotic_arm.click_checkbox()
+                await asyncio.sleep(2)
+                await self._injetar_hsw(page)
+
+                async def get_token():
+                    return await self._token_widget(page)
+
+                token = None
+                for _ in range(30):
+                    t = await get_token()
+                    if t:
+                        token = t
+                        log.info("passkey silencioso")
+                        break
+                    await asyncio.sleep(1)
+
+                if not token:
+                    for rodada in range(1, 3):
+                        try:
+                            await agent.wait_for_challenge()
+                        except Exception as e:
+                            log.warning("agente excecao: %s", str(e)[:100])
+                        for _ in range(12):
+                            t = await get_token()
+                            if t:
+                                token = t
+                                break
+                            await asyncio.sleep(1)
+                        if token:
+                            break
+                        # re-click apenas se sem token
+                        try:
+                            await agent.robotic_arm.click_checkbox()
+                            await asyncio.sleep(2)
+                            await self._injetar_hsw(page)
+                        except Exception:
+                            pass
+
+                if not token:
+                    await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                    return {"status": "ERRO_CAPTCHA", "erro": "sem token"}
+
+                if not await self._overlay_fechado(page):
+                    log.warning("overlay nao fechou")
+                await asyncio.sleep(random.uniform(2.5, 4.5))
+
+                antes = len(capturadas)
+                await self._click(page, x=683, y=508)
+                for _ in range(timeout_consulta_s):
+                    await asyncio.sleep(1)
+                    if len(capturadas) > antes:
+                        break
+
+                if len(capturadas) == antes:
+                    await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                    return {"status": "ERRO_BROWSER", "erro": "consulta nao capturada"}
+
+                r0 = capturadas[-1]
+                return {"status": "OK" if r0["status"] == 200 else f"HTTP_{r0['status']}",
+                        "http": r0["status"], "body": r0["body"]}
+        finally:
+            self._derrubar_bridge()
+
+    def consultar_sync(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int) -> dict:
+        return asyncio.run(self.consultar(cpf, data_nasc_ddmmaaaa, exercicio))
+
+    async def consultar_async(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int) -> dict:
+        return await self.consultar(cpf, data_nasc_ddmmaaaa, exercicio)

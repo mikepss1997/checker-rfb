@@ -1,0 +1,100 @@
+{
+  "sdk_http_response": {
+    "headers": {
+      "x-gemini-service-tier": "standard",
+      "content-type": "application/json; charset=UTF-8",
+      "vary": "Origin, X-Origin, Referer",
+      "content-encoding": "gzip",
+      "date": "Wed, 16 Dec 2026 13:51:32 GMT",
+      "server": "scaffolding on HTTPServer2",
+      "x-xss-protection": "0",
+      "x-frame-options": "SAMEORIGIN",
+      "x-content-type-options": "nosniff",
+      "server-timing": "gfet4t7; dur=2439",
+      "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+      "transfer-encoding": "chunked"
+    },
+    "body": null
+  },
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "media_resolution": null,
+            "code_execution_result": null,
+            "executable_code": null,
+            "file_data": null,
+            "function_call": null,
+            "function_response": null,
+            "inline_data": null,
+            "text": "{\n  \"challenge_prompt\": \"Clique no animal com patas\",\n  \"points\": [\n    {\n      \"x\": 130,\n      \"y\": 558\n    }\n  ]\n}",
+            "thought": null,
+            "thought_signature": "EqMBCqABAVjVB3snh1hnpDNB980Ztjph4_kIQ49tTkJgyZArBOzxqoyAS4BgcVMSnVcKawfEzRVZcBQbO1mPiltwD1itwRrrVed3pqV-YtN0Ev3PBGdEY7CN1jS8_t-GhQV48oTuRJH_fd-hjXXLROobDZZIC5MVb2F8KePNdwrZTLcfo6gxQHde5nH7l9lKsFXJTtb4TPQCiert8d-C4gh99bRxYQ==",
+            "video_metadata": null,
+            "tool_call": null,
+            "tool_response": null,
+            "part_metadata": null,
+            "audio_transcription": null,
+            "media_processing": null,
+            "speech_metadata": null,
+            "document_metadata": null,
+            "spreadsheet_metadata": null,
+            "audio_metadata": null,
+            "image_metadata": null
+          }
+        ],
+        "role": "model"
+      },
+      "citation_metadata": null,
+      "finish_message": null,
+      "token_count": null,
+      "finish_reason": "STOP",
+      "grounding_metadata": null,
+      "avg_logprobs": null,
+      "index": 0,
+      "logprobs_result": null,
+      "safety_ratings": null,
+      "url_context_metadata": null,
+      "continuation_token": null
+    }
+  ],
+  "create_time": null,
+  "model_version": "gemini-3.5-flash-lite",
+  "prompt_feedback": null,
+  "response_id": "YZcia4mfNars5NoP_K_v6QI",
+  "usage_metadata": {
+    "cache_tokens_details": null,
+    "cached_content_token_count": null,
+    "candidates_token_count": 51,
+    "candidates_tokens_details": null,
+    "prompt_token_count": 2424,
+    "prompt_tokens_details": [
+      {
+        "modality": "TEXT",
+        "token_count": 247
+      },
+      {
+        "modality": "IMAGE",
+        "token_count": 2177
+      }
+    ],
+    "thoughts_token_count": null,
+    "tool_use_prompt_token_count": null,
+    "tool_use_prompt_tokens_details": null,
+    "total_token_count": 2475,
+    "traffic_type": null,
+    "service_tier": "standard"
+  },
+  "model_status": null,
+  "automatic_function_calling_history": [],
+  "parsed": {
+    "challenge_prompt": "Clique no animal com patas",
+    "points": [
+      {
+        "x": 130,
+        "y": 558
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.env
+.perfil*
+.perfis*
+*.pyc
+tmp/
+deploy/user_data_worker.sh
+deploy/user_data_worker.sh

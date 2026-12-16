@@ -1,0 +1,106 @@
+{
+  "sdk_http_response": {
+    "headers": {
+      "x-gemini-service-tier": "standard",
+      "content-type": "application/json; charset=UTF-8",
+      "vary": "Origin, X-Origin, Referer",
+      "content-encoding": "gzip",
+      "date": "Wed, 16 Dec 2026 13:09:27 GMT",
+      "server": "scaffolding on HTTPServer2",
+      "x-xss-protection": "0",
+      "x-frame-options": "SAMEORIGIN",
+      "x-content-type-options": "nosniff",
+      "server-timing": "gfet4t7; dur=1657",
+      "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+      "transfer-encoding": "chunked"
+    },
+    "body": null
+  },
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "media_resolution": null,
+            "code_execution_result": null,
+            "executable_code": null,
+            "file_data": null,
+            "function_call": null,
+            "function_response": null,
+            "inline_data": null,
+            "text": "{\n  \"challenge_prompt\": \"Arraste o cano para o lugar certo para completar o caminho do ouriço\",\n  \"paths\": [\n    {\n      \"start_point\": {\n        \"x\": 890,\n        \"y\": 361\n      },\n      \"end_point\": {\n        \"x\": 768,\n        \"y\": 534\n      }\n    }\n  ]\n}",
+            "thought": null,
+            "thought_signature": "EqMBCqABAVjVB3sRDek8GE7kJAAKBXTsdbub-F3IOsfuPkSwMSIPVrzBaMRTCVlfs4Ehcod-RXOXhd9Hrl2IRDd73uO2FRK32tFen3ha4ysvItr4PlIXDv6MhT-NAPv45qiRkN_HGTr-dj1WeCOrB0cECEvn4YrZec0qJ3btvuBdG5tml4ZLLdQ63NCh-EhqFPhgWpMyVtQYyMTNw8skzDb20HtBPw==",
+            "video_metadata": null,
+            "tool_call": null,
+            "tool_response": null,
+            "part_metadata": null,
+            "audio_transcription": null,
+            "media_processing": null,
+            "speech_metadata": null,
+            "document_metadata": null,
+            "spreadsheet_metadata": null,
+            "audio_metadata": null,
+            "image_metadata": null
+          }
+        ],
+        "role": "model"
+      },
+      "citation_metadata": null,
+      "finish_message": null,
+      "token_count": null,
+      "finish_reason": "STOP",
+      "grounding_metadata": null,
+      "avg_logprobs": null,
+      "index": 0,
+      "logprobs_result": null,
+      "safety_ratings": null,
+      "url_context_metadata": null,
+      "continuation_token": null
+    }
+  ],
+  "create_time": null,
+  "model_version": "gemini-3.5-flash-lite",
+  "prompt_feedback": null,
+  "response_id": "hY0ia_C7LLCb0_gP6ubj0QQ",
+  "usage_metadata": {
+    "cache_tokens_details": null,
+    "cached_content_token_count": null,
+    "candidates_token_count": 106,
+    "candidates_tokens_details": null,
+    "prompt_token_count": 2527,
+    "prompt_tokens_details": [
+      {
+        "modality": "IMAGE",
+        "token_count": 2177
+      },
+      {
+        "modality": "TEXT",
+        "token_count": 350
+      }
+    ],
+    "thoughts_token_count": null,
+    "tool_use_prompt_token_count": null,
+    "tool_use_prompt_tokens_details": null,
+    "total_token_count": 2633,
+    "traffic_type": null,
+    "service_tier": "standard"
+  },
+  "model_status": null,
+  "automatic_function_calling_history": [],
+  "parsed": {
+    "challenge_prompt": "Arraste o cano para o lugar certo para completar o caminho do ouriço",
+    "paths": [
+      {
+        "start_point": {
+          "x": 890,
+          "y": 361
+        },
+        "end_point": {
+          "x": 768,
+          "y": 534
+        }
+      }
+    ]
+  }
+}

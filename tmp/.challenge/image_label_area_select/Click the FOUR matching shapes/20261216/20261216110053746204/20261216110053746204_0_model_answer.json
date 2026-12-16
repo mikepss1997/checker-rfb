@@ -1,0 +1,112 @@
+{
+  "sdk_http_response": {
+    "headers": {
+      "x-gemini-service-tier": "standard",
+      "content-type": "application/json; charset=UTF-8",
+      "vary": "Origin, X-Origin, Referer",
+      "content-encoding": "gzip",
+      "date": "Wed, 16 Dec 2026 14:01:18 GMT",
+      "server": "scaffolding on HTTPServer2",
+      "x-xss-protection": "0",
+      "x-frame-options": "SAMEORIGIN",
+      "x-content-type-options": "nosniff",
+      "server-timing": "gfet4t7; dur=1676",
+      "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+      "transfer-encoding": "chunked"
+    },
+    "body": null
+  },
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "media_resolution": null,
+            "code_execution_result": null,
+            "executable_code": null,
+            "file_data": null,
+            "function_call": null,
+            "function_response": null,
+            "inline_data": null,
+            "text": "{\n  \"challenge_prompt\": \"Clique nas QUATRO formas iguais\",\n  \"points\": [\n    {\n      \"x\": 353,\n      \"y\": 454\n    },\n    {\n      \"x\": 532,\n      \"y\": 397\n    },\n    {\n      \"x\": 673,\n      \"y\": 707\n    },\n    {\n      \"x\": 456,\n      \"y\": 809\n    }\n  ]\n}",
+            "thought": null,
+            "thought_signature": "EqQBCqEBAVjVB3uHlNw1ezRlvTQoLdMSZEcm4K5URtXxnu7Fjz9_UI3orpVPLWhFSpO1bkAO5qniCMmkSIX-XcqiDdzuK16s7z3xM5JV0a2Q81GXjNoQpNGkb591mg9K-2FlRntshvIXVgGNczXh-ck0qQlVCCYUAxmaJ4p9aedV5AR6GwWaDukElO3jnfU9mo2-lZ3s1XIYVTDRoyVGkb-5zDPCHAI=",
+            "video_metadata": null,
+            "tool_call": null,
+            "tool_response": null,
+            "part_metadata": null,
+            "audio_transcription": null,
+            "media_processing": null,
+            "speech_metadata": null,
+            "document_metadata": null,
+            "spreadsheet_metadata": null,
+            "audio_metadata": null,
+            "image_metadata": null
+          }
+        ],
+        "role": "model"
+      },
+      "citation_metadata": null,
+      "finish_message": null,
+      "token_count": null,
+      "finish_reason": "STOP",
+      "grounding_metadata": null,
+      "avg_logprobs": null,
+      "index": 0,
+      "logprobs_result": null,
+      "safety_ratings": null,
+      "url_context_metadata": null,
+      "continuation_token": null
+    }
+  ],
+  "create_time": null,
+  "model_version": "gemini-3.5-flash-lite",
+  "prompt_feedback": null,
+  "response_id": "rJkia4OYKb-fuMYPudn7yAw",
+  "usage_metadata": {
+    "cache_tokens_details": null,
+    "cached_content_token_count": null,
+    "candidates_token_count": 128,
+    "candidates_tokens_details": null,
+    "prompt_token_count": 2424,
+    "prompt_tokens_details": [
+      {
+        "modality": "IMAGE",
+        "token_count": 2177
+      },
+      {
+        "modality": "TEXT",
+        "token_count": 247
+      }
+    ],
+    "thoughts_token_count": null,
+    "tool_use_prompt_token_count": null,
+    "tool_use_prompt_tokens_details": null,
+    "total_token_count": 2552,
+    "traffic_type": null,
+    "service_tier": "standard"
+  },
+  "model_status": null,
+  "automatic_function_calling_history": [],
+  "parsed": {
+    "challenge_prompt": "Clique nas QUATRO formas iguais",
+    "points": [
+      {
+        "x": 353,
+        "y": 454
+      },
+      {
+        "x": 532,
+        "y": 397
+      },
+      {
+        "x": 673,
+        "y": 707
+      },
+      {
+        "x": 456,
+        "y": 809
+      }
+    ]
+  }
+}

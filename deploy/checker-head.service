@@ -1,0 +1,16 @@
+[Unit]
+After=network.target
+[Service]
+Environment=BDCOMP_API_KEY=__PLACEHOLDER__
+Environment=TWOCAPTCHA_API_KEY=__PLACEHOLDER__
+Environment=GEMINI_API_KEY=__PLACEHOLDER__
+Environment=MONGO_URI=__PLACEHOLDER__
+Environment=MONGO_DB=__PLACEHOLDER__
+Environment=ADMIN_USER=__PLACEHOLDER__
+Environment=ADMIN_SENHA=__PLACEHOLDER__
+WorkingDirectory=/opt/checker-restituicao
+ExecStart=/opt/checker-restituicao/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+EnvironmentFile=/opt/checker-restituicao/.env
+[Install]
+WantedBy=multi-user.target

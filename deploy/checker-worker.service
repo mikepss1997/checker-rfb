@@ -1,0 +1,13 @@
+[Unit]
+After=network.target
+[Service]
+WorkingDirectory=/opt/checker-restituicao
+ExecStart=/opt/checker-restituicao/.venv/bin/python tools/worker_node.py
+Restart=always
+Environment=MONGO_URI=__MONGO__
+Environment=GEMINI_API_KEY=__GEMINI__
+Environment=BDCOMP_API_KEY=__BD__
+Environment=WORKER_ID=__WORKER__
+Environment=PACING_S=25
+[Install]
+WantedBy=multi-user.target

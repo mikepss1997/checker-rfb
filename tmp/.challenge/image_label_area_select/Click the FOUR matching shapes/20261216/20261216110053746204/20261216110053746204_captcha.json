@@ -1,0 +1,54 @@
+{
+  "key": "E1_eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.hKNleHDOayKaDKRkYXRhxHORwQ7YkjQnFsFzoUOua5ObHQzSMk9uokSHgB35QX8dhu4kVRzifZtK3pLkcrmRXzf2fM1H-KbKQrcASrfzxbTpknkfjaLbtdJP0kXOMlDVbOyCNhg_FjQivVp9XyBDtHN0wC0AqNCsqlENKRLTFgudVLPZomtyqDE1M2RlMjI5qHNoYXJkX2lkzsks02o._qMY7-dpulBk0ayNXWvVvEieT1x7D8BUOkYaRfM8J1c",
+  "request_config": {
+    "version": 0,
+    "shape_type": "point",
+    "min_points": null,
+    "max_points": null,
+    "min_shapes_per_image": 1,
+    "max_shapes_per_image": 7,
+    "restrict_to_coords": null,
+    "minimum_selection_area_per_shape": null,
+    "multiple_choice_max_choices": 1,
+    "multiple_choice_min_choices": 1,
+    "overlap_threshold": null,
+    "answer_type": "str",
+    "max_value": null,
+    "min_value": null,
+    "max_length": null,
+    "min_length": null,
+    "sig_figs": null,
+    "keep_answers_order": null,
+    "ignore_case": false,
+    "new_translation": true
+  },
+  "request_type": "image_label_area_select",
+  "requester_question": {
+    "pt-BR": "Clique nas QUATRO formas iguais",
+    "en": "Click the FOUR matching shapes"
+  },
+  "requester_restricted_answer_set": {
+    "default": {
+      "en": "default"
+    }
+  },
+  "requester_question_example": null,
+  "tasklist": [
+    {
+      "datapoint_uri": "https://imgs3.hcaptcha.com/tip/28befe0604fecd26d9f534a12ec16583d984a852e6a470910cc4ac078a90916e/5218354f2ae73580bc8cf19c66f00338556ba9d118dff2f28a5a6a693bae4d39.jpeg",
+      "task_key": "4dfaef40-fcdf-4a0a-a02a-fc55ea1ee47f",
+      "entities": []
+    },
+    {
+      "datapoint_uri": "https://imgs3.hcaptcha.com/tip/118cf0c91657c774b79c5eecac246fbb3670e75ae1f30029e390213b9dc4cf31/2e7c5e004414fc1cdb438107c10f02408fc7523812236683956a5f7ab005bee2.jpeg",
+      "task_key": "2f9b6cb1-c968-46c3-ad70-a0d4f08dcd91",
+      "entities": []
+    }
+  ],
+  "oby": "v2:Uqx7ID/MmtB2meTsu2/4IjcyMDU0NjBlEr8d3wWUkuYxo/D2D96UH9/OnkLk78gq+sKX3eAtTxAaZEjrxfDhumRsjvKgM2mqRukj2m13jKLYTJTyTidzKOm/NMk7/XyhbTA5b8HJAaDvIOZ1g7yjPukMkCnVIms9pIIE7TSOKTxVEpg53/nUI/A+PmHJBPaozxL+7rXoKFQ=",
+  "normalized": true,
+  "c": {
+    "req": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJmIjowLCJzIjo0LCJ0IjoidyIsImQiOiJxYlBLeUp5TDYyUGRrTXllc1Y3cjZvVXhUL3ExTTJ0RTJIa1BoQVVEUXBMblZUSlk5NnpsdkZmUXA1ZXN0Qk5zSzlyQnVKWTlHcE9wTVpKSWU4QWZrbC9QSnlMY2hpUmpUcit3R1c1TzM5aU5KUjlRMFZRWnhpRnZnVk5kZ0lTWHBZTWtTSWhtZmdKQTYveFNBNG9JTzVWSy9jeXNRcTlZaSt3ZE9UMTY1ajZYbG1PREFYZlFpak9PZWx3SXdRZVY0SFhwZ1BEVkhnb0lnQUpzNlByRGRJcHJTd0dWbHcxMnkySkMxdHBWa3UxeXNnWGFod3RJeUdhWVM5VnQySVFNeUt5VmZYdUZ1VGtZeUNrVGZEMnNWTTg9dmtPd01IYnFKOHIvVjlYRSIsImwiOiIvYy9kZWYxM2U4NTJkOGJkMmFmMjU2YzViMGZmYzYyNzEwZDI1MWY0NGYzYjVhYTA2NDhiMTAwNTE0NjZkOWI1YzQxIiwiaSI6InNoYTI1Ni00K0t4RkdTOFhPNzB6THhua25FeEZOTTUycGVrZmVHNTIrempJZnM2TTBzPSIsImUiOjE3OTc0MzMyNTMsIm4iOiJoc3ciLCJjIjoxMDAwfQ.wNHpCQNsklyjIgeQiIx3qMc0ODsmgeOLJ5CKHiYs4O0",
+    "type": "hsw"
+  }
+}
