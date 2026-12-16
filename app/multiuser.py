@@ -19,11 +19,10 @@ import re
 
 from pymongo import MongoClient, ASCENDING, ReturnDocument  # noqa
 
-MONGO_URI = os.environ.get(
-    "MONGO_URI",
-    "mongodb://__MONGO_HOST__:__MONGO_PORT__",
-)
-DB = os.environ.get("MONGO_DB", "checker_rfb")
+from .config import settings
+
+MONGO_URI = os.environ.get("MONGO_URI") or settings.mongo_uri
+DB = os.environ.get("MONGO_DB") or settings.mongo_db
 
 _client: MongoClient = None
 _db = None
