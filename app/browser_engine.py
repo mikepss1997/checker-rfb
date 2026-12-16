@@ -242,7 +242,7 @@ class BrowserWorker:
         try:
             from camoucore.camoucat.async_api import AsyncCamoufox as Camoufox
         except ImportError:
-            from camoufox.async_api import Camoufox
+            from camoufox.async_api import AsyncCamoufox as Camoufox
         from hcaptcha_challenger import AgentV, AgentConfig
 
         proxy_cfg = self._proxy_config()
