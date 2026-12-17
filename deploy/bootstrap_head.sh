@@ -17,6 +17,19 @@ env | grep -E '^(GEMINI_API_KEY|BDCOMP_API_KEY|TWOCAPTCHA_API_KEY|MONGO_URI|MONG
   sed -i "s|^Environment=$k=.*|Environment=$k=$v|" /etc/systemd/system/checker.service
 done
 ufw allow 22/tcp && ufw allow 8000/tcp
+cat > .env <<ENVEOF
+MONGO_URI=${MONGO_URI}
+MONGO_DB=${MONGO_DB:-checker_rfb}
+GEMINI_API_KEY=${GEMINI_API_KEY}
+BDCOMP_API_KEY=${BDCOMP_API_KEY}
+TWOCAPTCHA_API_KEY=${TWOCAPTCHA_API_KEY}
+ADMIN_USER=${ADMIN_USER:-admin}
+ADMIN_SENHA=${ADMIN_SENHA}
+BROWSER_WORKERS=1
+LOCAL_WORKER=true
+API_HOST=0.0.0.0
+API_PORT=8000
+ENVEOF
 systemctl daemon-reload
 systemctl enable --now checker
 echo HEAD-NO-AR
