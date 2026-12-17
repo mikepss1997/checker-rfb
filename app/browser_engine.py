@@ -146,42 +146,27 @@ class BrowserWorker:
             return {"val": None, "ok": False}
 
     async def _digitar_verificado(self, page, x, y, texto_digitos, max_tent=4):
-        """Digita o campo inteiro (sem micro-retries que corrompem a mascara do
-        Flutter), verifica por read-back e repete o campo inteiro se vier errado."""
+        """Digita digito-a-digito com cursor no fim, verificando avanco e ordem."""
         for tent in range(1, max_tent + 1):
-                pass
-            # foco confirmado: o input deve existir E (em campo novo) ficar vazio
+            await page.mouse.click(x, y)
             focou = False
-            for _ in range(30):
-                st = await self._input_ativo(page)
-                if st["ok"]:
+            for _ in range(24):
+                if (await self._input_ativo(page))["ok"]:
                     focou = True
                     break
                 await asyncio.sleep(0.25)
-            if focou and x != 683:  # troca de campo: o valor deve comecar vazio
-                for _ in range(10):
-                    v0 = (await self._input_ativo(page))["val"] or ""
-                    if len(self._digitos(v0)) <= 2:
-                        break
-                    await page.mouse.click(x, y)
-                    await asyncio.sleep(1.0)
-            if not focou:
-                continue
             await asyncio.sleep(random.uniform(0.3, 0.6))
             await page.keyboard.press("Control+a")
             await page.keyboard.press("Delete")
-            await asyncio.sleep(0.25)
-            # digito-a-digito: cursor forcado ao fim (a mascara do Flutter
-            # reposiciona e embaralha se o cursor sair do fim) + verificacao de ordem
+            await asyncio.sleep(0.3)
             ok_field = True
-            for i, ch in enumerate(texto_digitos):
+            for ch in texto_digitos:
                 avancou = False
                 for _t2 in range(3):
                     antes_val = (await self._input_ativo(page))["val"] or ""
                     digitos_antes = self._digitos(antes_val)
                     await page.keyboard.press(ch)
-                    # espera LONGA: a mascara do Flutter reformata assincrono
-                    await asyncio.sleep(random.uniform(0.55, 0.85))
+                    await asyncio.sleep(random.uniform(0.3, 0.5))
                     depois_val = (await self._input_ativo(page))["val"] or ""
                     digitos = self._digitos(depois_val)
                     if (len(digitos) == len(digitos_antes) + 1
@@ -194,7 +179,7 @@ class BrowserWorker:
             if ok_field:
                 return True
             val = (await self._input_ativo(page))["val"] or ""
-            log.info("campo tent %d veio '%s' — limpando e repetindo", tent, val[:20])
+            log.info("campo tent %d veio '%s'", tent, val[:20])
         return False
 
     async def _bezier(self, page, tx, ty):
