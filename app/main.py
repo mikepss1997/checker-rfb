@@ -28,6 +28,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import random
+import re
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
