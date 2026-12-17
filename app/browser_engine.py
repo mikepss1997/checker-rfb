@@ -177,9 +177,8 @@ class BrowserWorker:
                     antes_val = (await self._input_ativo(page))["val"] or ""
                     digitos_antes = self._digitos(antes_val)
                     await page.keyboard.press(ch)
-                    await asyncio.sleep(random.uniform(0.25, 0.4))
-                    await page.keyboard.press("End")
-                    await asyncio.sleep(random.uniform(0.15, 0.3))
+                    # espera LONGA: a mascara do Flutter reformata assincrono
+                    await asyncio.sleep(random.uniform(0.55, 0.85))
                     depois_val = (await self._input_ativo(page))["val"] or ""
                     digitos = self._digitos(depois_val)
                     if (len(digitos) == len(digitos_antes) + 1
