@@ -283,7 +283,7 @@ def salvar_resultado(item_id: str, resultado: dict, worker: str):
         "worker": worker,
         "processado_em": _agora(),
         "bruto": resultado.get("bruto"),
-    }, upsert=False)
+    }}, upsert=False)
     if resultado.get("status") not in ("SUCESSO",):
         db().consultas.update_one({"_id": c["_id"]}, {"$inc": {"tentativas": 1}})
     db().listas.update_one({"_id": c["lista_id"]}, {"$inc": {"processados": 1}})
