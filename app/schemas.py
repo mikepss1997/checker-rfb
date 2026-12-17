@@ -17,6 +17,7 @@ class CheckRequest(BaseModel):
 class ItemLote(BaseModel):
     cpf: str
     data_nascimento: str | None = None  # override por item
+    exercicio: str | None = None  # override por item (multi-ano)
 
     @field_validator("cpf")
     @classmethod

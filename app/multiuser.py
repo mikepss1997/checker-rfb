@@ -112,7 +112,7 @@ def criar_lista(usuario: str, nome: str, exercicio: int, itens: list[dict]) -> d
         docs.append({
             "lista_id": lid, "usuario": usuario, "cpf": it["cpf"],
             "data_nascimento": it.get("data_nascimento"),
-            "exercicio": exercicio, "status": "pendente",
+            "exercicio": it.get("exercicio") or exercicio, "status": "pendente",
             "classificacao": None, "situacao": None, "resultado_raw": None,
             "lote": None, "data_disp": None, "data_disp_iso": None,
             "valor_corrigido": None, "banco": None, "agencia": None,
@@ -157,6 +157,11 @@ def itens_da_lista(lid, usuario: str, admin: bool, filtros: dict, limite: int = 
         q["classificacao"] = f["classificacao"]
     if f.get("lote"):
         q["lote"] = f["lote"]
+    if f.get("exercicio"):
+        try:
+            q["exercicio"] = int(str(f["exercicio"]).split(".")[0])
+        except ValueError:
+            pass
     if f.get("banco"):
         q["banco"] = {"$regex": re.escape(f["banco"]), "$options": "i"}
     if f.get("q"):
@@ -178,6 +183,7 @@ def itens_da_lista(lid, usuario: str, admin: bool, filtros: dict, limite: int = 
     for c in db().consultas.find(q).sort("_id", 1).limit(limite):
         out.append({
             "id": str(c["_id"]), "cpf": c["cpf"], "status": c["status"],
+            "exercicio": c.get("exercicio"),
             "classificacao": c.get("classificacao"), "nome": c.get("nome"),
             "lote": c.get("lote"), "data_disp": c.get("data_disp"),
             "situacao": (c.get("situacao") or "")[:200],

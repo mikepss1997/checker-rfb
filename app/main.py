@@ -146,8 +146,10 @@ def criar_lista(body: ListaIn, request: Request):
         cpf = re.sub(r"\D", "", str(it.get("cpf", "")))
         if len(cpf) == 11:
             d = it.get("data_nascimento")
+            e = it.get("exercicio")
             itens.append({"cpf": cpf,
-                          **({"data_nascimento": d} if d else {})})
+                          **({"data_nascimento": d} if d else {}),
+                          **({"exercicio": e} if e else {})})
     if not itens:
         raise HTTPException(status_code=422, detail="nenhum cpf valido")
     r = multiuser.criar_lista(u["usuario"], body.nome,
