@@ -155,13 +155,21 @@ class BrowserWorker:
                 await asyncio.sleep(0.35)
             except Exception:
                 pass
-            await page.mouse.click(x, y)
+            # foco confirmado: o input deve existir E (em campo novo) ficar vazio
             focou = False
-            for _ in range(24):
-                if (await self._input_ativo(page))["ok"]:
+            for _ in range(30):
+                st = await self._input_ativo(page)
+                if st["ok"]:
                     focou = True
                     break
                 await asyncio.sleep(0.25)
+            if focou and x != 683:  # troca de campo: o valor deve comecar vazio
+                for _ in range(10):
+                    v0 = (await self._input_ativo(page))["val"] or ""
+                    if len(self._digitos(v0)) <= 2:
+                        break
+                    await page.mouse.click(x, y)
+                    await asyncio.sleep(1.0)
             if not focou:
                 continue
             await asyncio.sleep(random.uniform(0.3, 0.6))
