@@ -10,7 +10,7 @@ import threading
 import socks
 
 UP_HOST = "select.gmproxys.com"
-UP_PORT = 1000
+UP_PORT = 1002
 
 
 def pipe(a, b):
