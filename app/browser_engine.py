@@ -268,7 +268,6 @@ class BrowserWorker:
             from camoufox.async_api import AsyncCamoufox as Camoufox
         from hcaptcha_challenger import AgentV, AgentConfig
 
-        proxy_cfg = self._proxy_config()
         perfil_run = self._perfil_para_run()
         capturadas = []
         try:
@@ -296,6 +295,7 @@ class BrowserWorker:
 
                 flutter_ok = False
                 for _g in range(3):
+                    proxy_cfg = self._proxy_config()  # nova sessao/exit por tentativa
                     try:
                         await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
                     except Exception as e:
