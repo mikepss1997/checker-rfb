@@ -69,6 +69,8 @@ class BrowserWorker:
 
     # -------------------------------------------------- proxy (opcional)
     def _proxy_config(self):
+        """Camoufox = Firefox: SOCKS5 com auth NATIVO (sem bridge).
+        A bridge HTTP->SOCKS so seria necessaria para chromium."""
         if not self.proxy_template:
             return None
         u = urlparse(self.proxy_template)
@@ -79,11 +81,7 @@ class BrowserWorker:
         self._sessao_atual = sessao
         self._user, self._host, self._port = u.username, u.hostname, u.port or 1080
         self._pass_sessao = pw.format(session=sessao)
-        if u.scheme.startswith("socks"):
-            # chromium/bridge: HTTP local -> SOCKS5
-            self._subir_bridge()
-            return {"server": f"http://127.0.0.1:{self.port}"}
-        return {"server": f"{u.scheme}://{u.hostname}:{u.port or 80}",
+        return {"server": f"{u.scheme or 'socks5'}://{self._host}:{self._port}",
                 "username": self._user, "password": self._pass_sessao}
 
     def _subir_bridge(self):
