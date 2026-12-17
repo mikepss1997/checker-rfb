@@ -271,15 +271,21 @@ class BrowserWorker:
 
                 await ctx.route("**/*", route_handler)
 
+                flutter_ok = False
                 for _g in range(3):
                     try:
                         await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
-                        break
                     except Exception:
                         await asyncio.sleep(3)
-                else:
-                    return {"status": "ERRO_BROWSER", "erro": "goto falhou"}
-                await page.wait_for_selector("flutter-view", timeout=40000, state="attached")
+                        continue
+                    try:
+                        await page.wait_for_selector("flutter-view", timeout=60000, state="attached")
+                        flutter_ok = True
+                        break
+                    except Exception:
+                        continue  # WAF/challenge lento — recarrega
+                if not flutter_ok:
+                    return {"status": "ERRO_BROWSER", "erro": "app nao carregou (flutter-view)"}
                 await page.wait_for_timeout(random.randint(9000, 13000))
                 for _ in range(random.randint(2, 4)):
                     await self._bezier(page, random.randint(400, 1000), random.randint(150, 500))
