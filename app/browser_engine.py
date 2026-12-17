@@ -269,6 +269,7 @@ class BrowserWorker:
         from hcaptcha_challenger import AgentV, AgentConfig
 
         perfil_run = self._perfil_para_run()
+        proxy_cfg = None
         capturadas = []
         try:
             async with Camoufox(headless=True, geoip=False, humanize=True,
