@@ -146,7 +146,9 @@ class BrowserWorker:
             return {"val": None, "ok": False}
 
     async def _digitar_verificado(self, page, x, y, texto_digitos, max_tent=4):
-        """Digita digito-a-digito com cursor no fim, verificando avanco e ordem."""
+        """Digita o campo inteiro SEM evaluates no meio (o event loop do flutter
+        reformatando a mascara dessincroniza com scripts intercalados), verifica
+        uma vez no fim; se errar, limpa e repete o campo inteiro."""
         for tent in range(1, max_tent + 1):
             await page.mouse.click(x, y)
             focou = False
@@ -155,31 +157,21 @@ class BrowserWorker:
                     focou = True
                     break
                 await asyncio.sleep(0.25)
-            await asyncio.sleep(random.uniform(0.3, 0.6))
+            if not focou:
+                continue
+            await asyncio.sleep(random.uniform(0.5, 0.9))
             await page.keyboard.press("Control+a")
             await page.keyboard.press("Delete")
-            await asyncio.sleep(0.3)
-            ok_field = True
-            for ch in texto_digitos:
-                avancou = False
-                for _t2 in range(3):
-                    antes_val = (await self._input_ativo(page))["val"] or ""
-                    digitos_antes = self._digitos(antes_val)
-                    await page.keyboard.press(ch)
-                    await asyncio.sleep(random.uniform(0.3, 0.5))
-                    depois_val = (await self._input_ativo(page))["val"] or ""
-                    digitos = self._digitos(depois_val)
-                    if (len(digitos) == len(digitos_antes) + 1
-                            and digitos == texto_digitos[:len(digitos)]):
-                        avancou = True
-                        break
-                if not avancou:
-                    ok_field = False
-                    break
-            if ok_field:
-                return True
+            await asyncio.sleep(random.uniform(0.4, 0.7))
+            await page.keyboard.type(texto_digitos, delay=random.randint(280, 380))
+            await asyncio.sleep(random.uniform(0.9, 1.3))
             val = (await self._input_ativo(page))["val"] or ""
+            if self._digitos(val) == texto_digitos:
+                return True
             log.info("campo tent %d veio '%s'", tent, val[:20])
+            await page.keyboard.press("Control+a")
+            await page.keyboard.press("Delete")
+            await asyncio.sleep(0.4)
         return False
 
     async def _bezier(self, page, tx, ty):
