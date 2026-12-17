@@ -149,11 +149,6 @@ class BrowserWorker:
         """Digita o campo inteiro (sem micro-retries que corrompem a mascara do
         Flutter), verifica por read-back e repete o campo inteiro se vier errado."""
         for tent in range(1, max_tent + 1):
-            try:
-                await page.evaluate(
-                    "() => { const e = document.activeElement; if (e && e.blur) e.blur(); }")
-                await asyncio.sleep(0.35)
-            except Exception:
                 pass
             # foco confirmado: o input deve existir E (em campo novo) ficar vazio
             focou = False
