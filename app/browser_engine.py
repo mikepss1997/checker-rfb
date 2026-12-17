@@ -309,6 +309,16 @@ class BrowserWorker:
                     except Exception:
                         continue  # WAF/challenge lento — recarrega
                 if not flutter_ok:
+                    try:
+                        await page.screenshot(path=f"/tmp/opencode/eng_flutter_w{self.worker_id}.png")
+                        n_fl = await page.evaluate("document.querySelectorAll('flutter-view').length")
+                        titulo = await page.title()
+                        corpo = await page.evaluate(
+                            "document.body ? document.body.innerText.slice(0,120) : ''")
+                        log.warning("flutter falha: n=%s titulo='%s' corpo='%s'",
+                                    n_fl, titulo[:40], corpo[:100])
+                    except Exception:
+                        pass
                     return {"status": "ERRO_BROWSER", "erro": "app nao carregou (flutter-view)"}
                 await page.wait_for_timeout(random.randint(9000, 13000))
                 for _ in range(random.randint(2, 4)):
