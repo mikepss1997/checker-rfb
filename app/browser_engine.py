@@ -68,9 +68,30 @@ class BrowserWorker:
         return p
 
     # -------------------------------------------------- proxy (opcional)
+    def _gateway_ip(self, user: str, pw: str) -> str:
+        """O host do gateway tem N A-records e varios falham (DNS rotativo) —
+        valida e fixa um IP que responda como proxy."""
+        import socket
+        import subprocess as sp
+        try:
+            ips = sorted({i[4][0] for i in
+                          socket.getaddrinfo(self._host, self._port, socket.AF_INET)})
+        except Exception:
+            return self._host
+        random.shuffle(ips)
+        for ip in ips[:3]:
+            try:
+                r = sp.run(["curl", "-s", "-m", "12", "-x",
+                            f"http://{user}:{pw}@{ip}:{self._port}",
+                            "https://api.ipify.org"], capture_output=True, text=True, timeout=20)
+                if r.returncode == 0 and r.stdout.strip():
+                    return ip
+            except Exception:
+                continue
+        return self._host
+
     def _proxy_config(self):
-        """Camoufox = Firefox: SOCKS5 com auth NATIVO (sem bridge).
-        A bridge HTTP->SOCKS so seria necessaria para chromium."""
+        """Camoufox (Firefox): HTTP proxy com auth nativo + IP do gateway fixado."""
         if not self.proxy_template:
             return None
         u = urlparse(self.proxy_template)
@@ -78,14 +99,14 @@ class BrowserWorker:
         if "{session}" not in pw:
             pw = re.sub(r"hardsession-[A-Za-z0-9_\-]*$", "hardsession-{session}", pw)
         sessao = secrets.token_hex(4)
-        self._sessao_atual = sessao
-        self._user, self._host, self._port = u.username, u.hostname, u.port or 1080
-        self._pass_sessao = pw.format(session=sessao)
-        if u.scheme.startswith("socks"):
-            # camoufox 0.5.9 (Firefox build) nao suporta auth em socks5 -> bridge
-            self._subir_bridge()
-            return {"server": f"http://127.0.0.1:{self.port}"}
-        return {"server": f"{u.scheme}://{u.hostname}:{u.port or 80}",
+        self._user = u.username
+        self._host = u.hostname
+        self._port = u.port or 80
+        pw_sessao = pw.format(session=sessao)
+        ip = self._gateway_ip(self._user, pw_sessao)
+        self._pass_sessao = pw_sessao
+        esquema = "http" if (u.scheme or "http").startswith("socks") else (u.scheme or "http")
+        return {"server": f"{esquema}://{ip}:{self._port}",
                 "username": self._user, "password": self._pass_sessao}
 
     def _subir_bridge(self):
