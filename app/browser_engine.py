@@ -81,7 +81,11 @@ class BrowserWorker:
         self._sessao_atual = sessao
         self._user, self._host, self._port = u.username, u.hostname, u.port or 1080
         self._pass_sessao = pw.format(session=sessao)
-        return {"server": f"{u.scheme or 'socks5'}://{self._host}:{self._port}",
+        if u.scheme.startswith("socks"):
+            # camoufox 0.5.9 (Firefox build) nao suporta auth em socks5 -> bridge
+            self._subir_bridge()
+            return {"server": f"http://127.0.0.1:{self.port}"}
+        return {"server": f"{u.scheme}://{u.hostname}:{u.port or 80}",
                 "username": self._user, "password": self._pass_sessao}
 
     def _subir_bridge(self):
