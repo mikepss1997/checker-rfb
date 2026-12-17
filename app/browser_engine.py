@@ -277,7 +277,8 @@ class BrowserWorker:
                 for _g in range(3):
                     try:
                         await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
-                    except Exception:
+                    except Exception as e:
+                        log.warning('goto falhou: %s', str(e)[:140])
                         await asyncio.sleep(3)
                         continue
                     try:
