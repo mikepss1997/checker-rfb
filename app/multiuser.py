@@ -216,6 +216,13 @@ def concluir_lista_se_pronto(lid):
         db().listas.update_one({"_id": lid}, {"$set": {"status": "concluida"}})
 
 
+def reseta_erros_para_retry(tentativas_max: int = 2):
+    """Itens com erro voltam a pendente (ate N tentativas) — auto-recuperacao."""
+    db().consultas.update_many(
+        {"status": "erro", "tentativas": {"$lt": tentativas_max}},
+        {"$inc": {"tentativas": 1}, "$set": {"status": "pendente", "erro": None}})
+
+
 def reseta_processando_zumbis(minutos: int = 20):
     limite = _agora() - timedelta(minutes=minutos)
     db().consultas.update_many(
@@ -276,7 +283,9 @@ def salvar_resultado(item_id: str, resultado: dict, worker: str):
         "worker": worker,
         "processado_em": _agora(),
         "bruto": resultado.get("bruto"),
-    }})
+    }, upsert=False)
+    if resultado.get("status") not in ("SUCESSO",):
+        db().consultas.update_one({"_id": c["_id"]}, {"$inc": {"tentativas": 1}})
     db().listas.update_one({"_id": c["lista_id"]}, {"$inc": {"processados": 1}})
     concluir_lista_se_pronto(c["lista_id"])
 

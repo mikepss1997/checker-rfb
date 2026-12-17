@@ -168,12 +168,30 @@ class BrowserWorker:
             await page.keyboard.press("Control+a")
             await page.keyboard.press("Delete")
             await asyncio.sleep(0.25)
-            # digita tudo de uma vez (delay humano); a mascara insere separadores
-            await page.keyboard.type(texto_digitos, delay=random.randint(120, 190))
-            await asyncio.sleep(0.7)
-            val = (await self._input_ativo(page))["val"] or ""
-            if self._digitos(val) == texto_digitos:
+            # digito-a-digito: cursor forcado ao fim (a mascara do Flutter
+            # reposiciona e embaralha se o cursor sair do fim) + verificacao de ordem
+            ok_field = True
+            for i, ch in enumerate(texto_digitos):
+                avancou = False
+                for _t2 in range(3):
+                    antes_val = (await self._input_ativo(page))["val"] or ""
+                    digitos_antes = self._digitos(antes_val)
+                    await page.keyboard.press(ch)
+                    await asyncio.sleep(random.uniform(0.25, 0.4))
+                    await page.keyboard.press("End")
+                    await asyncio.sleep(random.uniform(0.15, 0.3))
+                    depois_val = (await self._input_ativo(page))["val"] or ""
+                    digitos = self._digitos(depois_val)
+                    if (len(digitos) == len(digitos_antes) + 1
+                            and digitos == texto_digitos[:len(digitos)]):
+                        avancou = True
+                        break
+                if not avancou:
+                    ok_field = False
+                    break
+            if ok_field:
                 return True
+            val = (await self._input_ativo(page))["val"] or ""
             log.info("campo tent %d veio '%s' — limpando e repetindo", tent, val[:20])
         return False
 

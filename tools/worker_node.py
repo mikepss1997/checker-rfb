@@ -66,6 +66,7 @@ async def main():
         itens = multiuser.claim_itens(WORKER_ID, n=5)
         if not itens:
             multiuser.reseta_processando_zumbis()
+            multiuser.reseta_erros_para_retry()
             await asyncio.sleep(15)
             continue
         for item in itens:
