@@ -84,13 +84,15 @@ def mail_poll(token, max_s=420):
     return []
 
 
-async def fluxo_browser(addr):
+async def fluxo_browser(addr, proxy_dict=None, proxies_curl=None):
     """Abre o signup, submete com espacamento 10min ate aceitar, e no 200
     polls o inbox e abre o link (mesmo browser = cookie)."""
     from camoufox.async_api import AsyncCamoufox
-    async with AsyncCamoufox(headless=True, geoip=False, humanize=True,
-                             persistent_context=True,
-                             user_data_dir=PERFIL) as ctx:
+    kw = dict(headless=True, geoip=False, humanize=True,
+              persistent_context=True, user_data_dir=PERFIL)
+    if proxy_dict:
+        kw["proxy"] = proxy_dict
+    async with AsyncCamoufox(**kw) as ctx:
         page = await ctx.new_page()
         await page.set_viewport_size({"width": 1366, "height": 900})
 
@@ -158,7 +160,7 @@ async def fluxo_browser(addr):
                     try:
                         r = cr.post(
                             "https://accounts.hcaptcha.com/accessibility/signup",
-                            timeout=30, json=corpo,
+                            proxies=proxies_curl, timeout=30, json=corpo,
                             headers={"Content-Type": "application/json",
                                      "Origin": "https://dashboard.hcaptcha.com",
                                      "Referer": "https://dashboard.hcaptcha.com/signup?type=accessibility",
@@ -217,17 +219,27 @@ async def principal():
     if not addr:
         print("sem email temporario", flush=True)
         return
-    ok = await fluxo_browser(addr)
-    if not ok:
-        return
-    links = mail_poll(mtok)
-    print("links:", links[:1], flush=True)
-    if not links:
-        return
-    for link in links[:2]:
-        if await abrir_link_e_salvar(link):
-            return
-    print("cookie nao obtido", flush=True)
+    for ciclo in range(10):
+        if ciclo % 2 == 0:
+            proxy_dict = None
+            print(f"== ciclo {ciclo}: IP direto da box", flush=True)
+        else:
+            s = secrets.token_hex(4)
+            p = PROXY_TPL.format(s=s)
+            proxy_dict = {"server": f"http://select.gmproxys.com:1000",
+                          "username": "mikepss", "password": p}
+            proxies_curl = {"http": p, "https": p}
+            print(f"== ciclo {ciclo}: GMProxies sessao {s}", flush=True)
+        ok = await fluxo_browser(addr, proxy_dict if ciclo % 2 else None,
+                                 proxies_curl if ciclo % 2 else None)
+        if ok:
+            links = mail_poll(mtok)
+            print("links:", links[:1], flush=True)
+            if links:
+                for link in links[:2]:
+                    if await abrir_link_e_salvar(link):
+                        return
+            print("cookie nao obtido — novo ciclo", flush=True)
 
 
 if __name__ == "__main__":
