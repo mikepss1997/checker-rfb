@@ -379,15 +379,34 @@ class BrowserWorker:
             pass
         return os.getenv("HC_ACCESSIBILITY", "")
 
+    async def _esconder_desafio(self, page):
+        """Esconde o overlay do desafio (display:none nos iframes hCaptcha
+        grandes): os cliques do picker/CONSULTAR alcancam a pagina real.
+        O token injetado nao depende do estado visual do widget."""
+        try:
+            n = await page.evaluate("""() => {
+                let n = 0;
+                for (const f of document.querySelectorAll('iframe')) {
+                    const src = f.src || '';
+                    if (!src.includes('hcaptcha')) continue;
+                    const r = f.getBoundingClientRect();
+                    if (r.width > 300 && r.height > 300) {
+                        f.style.display = 'none';
+                        n++;
+                    }
+                }
+                return n;
+            }""")
+            if n:
+                log.info("desafio escondido (%d iframe(s))", n)
+            return n
+        except Exception:
+            return 0
+
     async def _guard_fecha(self, page):
-        """Guarda do modo 2captcha: se o desafio auto-abriu no meio do
-        picker, AGUARDA o auto-close do widget (o Pular só troca de página /
-        convoca outro desafio). O dialog fica intacto embaixo do overlay."""
-        for _ in range(20):
-            if not await self._desafio_aberto(page):
-                return False
-            await asyncio.sleep(2)
-        log.info("guard: desafio nao fechou em 40s — picker segue")
+        """Guarda do modo 2captcha: esconde o overlay do desafio e deixa o
+        picker continuar (o dialog fica intacto embaixo)."""
+        await self._esconder_desafio(page)
         return False
 
     # -------------------------------------------------- consulta
