@@ -483,6 +483,56 @@ class BrowserWorker:
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
                 await asyncio.sleep(random.uniform(0.6, 1.2))
 
+                # ---- modo 2captcha: token humano remoto, injetado fresco no
+                # browser. As tentativas antigas falhavam por TTL (pipeline
+                # lento deixava o token expirar) — hoje o fluxo inteiro roda
+                # em <2min e o token chega ao CONSULTAR com <60s de vida.
+                if os.getenv("CAPTCHA_MODO", "agente") == "2captcha":
+                    from . import captcha as mod_2c
+                    t0c = time.time()
+                    try:
+                        token2c = await mod_2c.resolver_hcaptcha(None)
+                    except Exception as e:
+                        return {"status": "ERRO_CAPTCHA",
+                                "erro": f"2captcha: {str(e)[:90]}"}
+                    log.info("2captcha token em %.0fs (%s...)", time.time() - t0c,
+                             str(token2c)[:14])
+                    estado = await self._data_picker(page, data_nasc_ddmmaaaa)
+                    if estado != "ok":
+                        return {"status": "ERRO_BROWSER",
+                                "erro": f"date picker: {estado}"}
+                    inj = await page.evaluate(
+                        """(t) => { let n = 0;
+                            document.querySelectorAll(
+                                'textarea[id^="h-captcha-response"],'
+                                + ' textarea[name="g-recaptcha-response"]')
+                              .forEach(e => { e.value = t; n++; });
+                            return n; }""", token2c)
+                    log.info("token 2captcha injetado em %d textarea(s)", inj)
+                    await asyncio.sleep(random.uniform(1.5, 2.5))
+                    await self._click(page, x=683, y=508)
+                    for _ in range(timeout_consulta_s):
+                        await asyncio.sleep(1)
+                        if respostas_api:
+                            break
+                    if not respostas_api:
+                        await page.screenshot(
+                            path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                        return {"status": "ERRO_BROWSER",
+                                "erro": "consulta nao capturada (2captcha)"}
+                    r0 = respostas_api[-1]
+                    st_http = r0.status
+                    try:
+                        body_txt = await r0.text()
+                    except Exception:
+                        body_txt = ""
+                    if st_http != 200:
+                        log.info("consulta http=%s body=%s", st_http,
+                                 str(body_txt)[:250])
+                    return {"status": "OK" if st_http == 200
+                            else f"HTTP_{st_http}",
+                            "http": st_http, "body": body_txt}
+
                 # agente construido ANTES do picker: o desafio do hCaptcha abre
                 # sozinho ~30s apos o load (sem clique no checkbox) e pode
                 # interromper o picker no meio — nesse caso resolvemos AGORA
