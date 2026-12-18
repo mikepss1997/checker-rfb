@@ -21,6 +21,7 @@ import asyncio
 import base64
 import calendar
 import logging
+import os
 import random
 import re
 import secrets
@@ -488,12 +489,15 @@ class BrowserWorker:
                 async def get_token():
                     return await self._token_widget(page)
 
+                if os.getenv("HCB_DEBUG"):
+                    logging.getLogger("hcaptcha_challenger").setLevel(logging.DEBUG)
+                    logging.getLogger("hcaptcha_challenger.agent").setLevel(logging.DEBUG)
+
                 if not token:
                     desafio_auto = await self._desafio_aberto(page)
                     if not desafio_auto:
                         await agent.robotic_arm.click_checkbox()
                         await asyncio.sleep(2)
-                        await self._injetar_hsw(page)
                         for _ in range(30):
                             token = await get_token()
                             if token:
@@ -521,7 +525,6 @@ class BrowserWorker:
                             try:
                                 await agent.robotic_arm.click_checkbox()
                                 await asyncio.sleep(2)
-                                await self._injetar_hsw(page)
                             except Exception:
                                 pass
 
