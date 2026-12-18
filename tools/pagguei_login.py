@@ -2,6 +2,7 @@
 estiver verificada, o login estabelece a sessao e o cookie hc_accessibility."""
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 OUT = Path("/home/mk/ai-pen/checker-restituicao/a11y_cookies.json")
@@ -10,6 +11,33 @@ SENHA = "CDwDB7a7ZU7AQej"
 
 
 async def main():
+    # modo: --link <url>  => abre o link de login/verificacao no perfil
+    # (e onde o cookie hc_accessibility nasce) e salva os cookies
+    if len(sys.argv) > 2 and sys.argv[1] == "--link":
+        from camoufox.async_api import AsyncCamoufox
+        perfil = "/home/mk/ai-pen/checker-restituicao/.perfil_a11y"
+        link = sys.argv[2]
+        async with AsyncCamoufox(headless=True, geoip=False, humanize=True,
+                                 persistent_context=True,
+                                 user_data_dir=perfil) as ctx:
+            page = await ctx.new_page()
+            await page.set_viewport_size({"width": 1366, "height": 900})
+            await page.goto(link, timeout=60000, wait_until="domcontentloaded")
+            await page.wait_for_timeout(9000)
+            await page.screenshot(path="/tmp/pag_link.png")
+            txt = await page.evaluate("() => document.body.innerText.slice(0, 300)")
+            print("POS-LINK:", " ".join(txt.split())[:200], flush=True)
+            cookies = await ctx.cookies()
+            hc = [c for c in cookies if "hcaptcha" in c.get("domain", "")]
+            a11y = [c for c in hc if c.get("name") == "hc_accessibility"]
+            print(f"cookies: {len(hc)} | a11y: {len(a11y)}", flush=True)
+            if a11y:
+                OUT.write_text(json.dumps(hc, indent=1))
+                print("SALVO:", OUT, flush=True)
+            else:
+                print("nomes:", [c.get("name") for c in hc], flush=True)
+        return
+
     from camoufox.async_api import AsyncCamoufox
     perfil = "/home/mk/ai-pen/checker-restituicao/.perfil_a11y"
     async with AsyncCamoufox(headless=True, geoip=False, humanize=True,
