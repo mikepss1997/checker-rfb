@@ -1,0 +1,95 @@
+"""Login na conta hCaptcha a11y existente (contato@pagguei.com) — se a conta
+estiver verificada, o login estabelece a sessao e o cookie hc_accessibility."""
+import asyncio
+import json
+from pathlib import Path
+
+OUT = Path("/home/mk/ai-pen/checker-restituicao/a11y_cookies.json")
+EMAIL = "contato@pagguei.com"
+SENHA = "CDwDB7a7ZU7AQej"
+
+
+async def main():
+    from camoufox.async_api import AsyncCamoufox
+    perfil = "/home/mk/ai-pen/checker-restituicao/.perfil_a11y"
+    async with AsyncCamoufox(headless=True, geoip=False, humanize=True,
+                             persistent_context=True,
+                             user_data_dir=perfil) as ctx:
+        page = await ctx.new_page()
+        await page.set_viewport_size({"width": 1366, "height": 900})
+        await page.goto("https://dashboard.hcaptcha.com/login",
+                        timeout=60000, wait_until="domcontentloaded")
+        await page.wait_for_timeout(6000)
+        await page.screenshot(path="/tmp/pag_1_login.png")
+        print("pagina login aberta", flush=True)
+
+        # email
+        inp = page.locator("input[type=email], input[name=email], input#email").first
+        await inp.click(timeout=15000)
+        await page.keyboard.insert_text(EMAIL)
+        await page.wait_for_timeout(800)
+        for sel in ["button:has-text('Continue')", "button:has-text('Next')",
+                    "button[type=submit]", "button:has-text('Log In')"]:
+            loc = page.locator(sel).first
+            if await loc.count() > 0:
+                await loc.click(timeout=8000)
+                break
+        await page.wait_for_timeout(5000)
+        await page.screenshot(path="/tmp/pag_2_metodo.png")
+        txt = await page.evaluate("() => document.body.innerText.slice(0, 400)")
+        print("apos email:", " ".join(txt.split())[:180], flush=True)
+
+        # Sign in with a password (get_by_text exato — as linhas sao DIVs)
+        try:
+            loc = page.get_by_text("Sign in with a password", exact=True).first
+            await loc.click(timeout=8000)
+            print("clicou password", flush=True)
+        except Exception as e:
+            print("click password exc:", str(e)[:80], flush=True)
+        await page.wait_for_timeout(5000)
+        await page.screenshot(path="/tmp/pag_3_senha.png")
+
+        # senha
+        inp = page.locator("input[type=password]").first
+        await inp.click(timeout=20000)
+        await page.keyboard.insert_text(SENHA)
+        await page.wait_for_timeout(700)
+        for sel in ["button:has-text('Sign In')", "button:has-text('Sign in')",
+                    "button:has-text('Log In')", "button[type=submit]"]:
+            loc = page.locator(sel).first
+            if await loc.count() > 0:
+                await loc.click(timeout=8000)
+                break
+        await page.wait_for_timeout(8000)
+        await page.screenshot(path="/tmp/pag_4_pos_login.png")
+        txt = await page.evaluate("() => document.body.innerText.slice(0, 400)")
+        print("apos senha:", " ".join(txt.split())[:220], flush=True)
+        print("URL:", page.url, flush=True)
+
+        cookies = await ctx.cookies()
+        hc = [c for c in cookies if "hcaptcha" in c.get("domain", "")]
+        a11y = [c for c in hc if c.get("name") == "hc_accessibility"]
+        print(f"cookies hcaptcha: {len(hc)} | a11y: {len(a11y)}", flush=True)
+        if a11y:
+            OUT.write_text(json.dumps(hc, indent=1))
+            print("SALVO:", OUT, flush=True)
+        else:
+            print("cookies:", [c.get("name") for c in hc], flush=True)
+            # se o dashboard carregou, procura o botao de accessibility
+            if "dashboard" in page.url:
+                await page.goto("https://dashboard.hcaptcha.com/signup?type=accessibility",
+                                timeout=60000, wait_until="domcontentloaded")
+                await page.wait_for_timeout(6000)
+                await page.screenshot(path="/tmp/pag_5_a11y.png")
+                txt = await page.evaluate("() => document.body.innerText.slice(0, 500)")
+                print("a11y page:", " ".join(txt.split())[:300], flush=True)
+                cookies = await ctx.cookies()
+                hc = [c for c in cookies if "hcaptcha" in c.get("domain", "")]
+                a11y = [c for c in hc if c.get("name") == "hc_accessibility"]
+                print(f"a11y apos visita: {len(a11y)}", flush=True)
+                if a11y:
+                    OUT.write_text(json.dumps(hc, indent=1))
+                    print("SALVO:", OUT, flush=True)
+
+
+asyncio.run(main())
