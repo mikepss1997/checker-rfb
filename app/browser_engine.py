@@ -462,7 +462,7 @@ class BrowserWorker:
                 agent.robotic_arm._capture_spatial_mapping = capture_resiliente
 
                 estado = await self._data_picker(page, data_nasc_ddmmaaaa,
-                                                 guard=self._desafio_aberto)
+                                                 guard=lambda: self._desafio_aberto(page))
                 token = None
                 if estado == "desafio":
                     log.info("desafio auto-aberto no meio do picker — resolvendo antes de terminar a data")
@@ -487,7 +487,7 @@ class BrowserWorker:
                     except Exception:
                         pass
                     estado = await self._data_picker(page, data_nasc_ddmmaaaa,
-                                                     guard=self._desafio_aberto)
+                                                     guard=lambda: self._desafio_aberto(page))
                 if estado == "falhou":
                     return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
                 await asyncio.sleep(random.uniform(0.8, 1.4))
