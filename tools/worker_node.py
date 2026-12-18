@@ -15,6 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+# .env do repo: o worker pode ser lancado sem export manual (nohup/cron)
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).parent.parent / ".env")
+
 from app import multiuser
 from app.bdcomp import buscar as bdcomp_buscar
 from app.browser_engine import BrowserWorker
