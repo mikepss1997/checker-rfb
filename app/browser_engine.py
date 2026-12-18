@@ -411,15 +411,57 @@ class BrowserWorker:
             return 0
 
     async def _injetar_ocultador(self, page):
-        """CSS deterministico: TODO iframe hCaptcha (checkbox e desafio — o
-        painel do desafio e o proprio iframe do checkbox expandido) fica
-        display:none para sempre. O JS dos frames continua rodando (os
-        textareas nascem normal); a UI nunca bloquea cliques."""
+        """JS: esconde SOMENTE iframes hCaptcha Grandes (>300px = o desafio
+        expandido) a cada 120ms — o checkbox (76px) continua visivel e
+        clicavel. Guarda o id em window.__ocultador_id para parar depois."""
         try:
-            await page.add_style_tag(content="""
-                iframe[src*="hcaptcha"] { display: none !important; }
-                div:has(> iframe[src*="hcaptcha"]) { display: none !important; }
-            """)
+            await page.evaluate("""() => {
+                if (window.__ocultador_id) return;
+                const ciclo = () => {
+                    try {
+                        for (const f of document.querySelectorAll('iframe')) {
+                            const s = f.src || '';
+                            if (!s.includes('hcaptcha')) continue;
+                            const r = f.getBoundingClientRect();
+                            if (r.height > 300 && r.width > 300) {
+                                f.style.display = 'none';
+                                let el = f.parentElement;
+                                for (let i = 0; i < 6 && el
+                                        && el !== document.body; i++) {
+                                    const cs = getComputedStyle(el);
+                                    if (cs.position === 'fixed'
+                                            || cs.position === 'absolute') {
+                                        el.style.display = 'none';
+                                        break;
+                                    }
+                                    el = el.parentElement;
+                                }
+                            }
+                        }
+                    } catch (e) {}
+                };
+                ciclo();
+                window.__ocultador_id = setInterval(ciclo, 120);
+            }""")
+        except Exception:
+            pass
+
+    async def _parar_ocultador(self, page):
+        """Para o ocultador e RE-EXIBE os iframes escondidos (o solver
+        precisa do desafio visivel para screencapt + cliques)."""
+        try:
+            await page.evaluate("""() => {
+                if (window.__ocultador_id) {
+                    clearInterval(window.__ocultador_id);
+                    window.__ocultador_id = null;
+                }
+                for (const f of document.querySelectorAll('iframe')) {
+                    const s = f.src || '';
+                    if (s.includes('hcaptcha') && f.style.display === 'none') {
+                        f.style.display = '';
+                    }
+                }
+            }""")
         except Exception:
             pass
 
@@ -714,6 +756,7 @@ class BrowserWorker:
                         return {"status": "ERRO_BROWSER",
                                 "erro": f"date picker: {estado}"}
                     await asyncio.sleep(random.uniform(0.8, 1.5))
+                    await self._parar_ocultador(page)   # o solver exige o desafio visivel
                     await self._click(page, x=560, y=409)   # checkbox
                     await asyncio.sleep(4)
                     log.info("pos-checkbox: desafio=%s", await self._desafio_aberto(page))
