@@ -80,10 +80,13 @@ class BrowserWorker:
         """Perfil FRESCO por consulta: hCaptcha confia em sessao nova + IP limpo
         (passkey silencioso). Perfis antigos acumulam estado que puxa desafios."""
         self._run_counter += 1
-        p = self.perfil_base / f"run{self._run_counter}"
-        # mantem apenas os 2 perfis mais recentes no disco
+        # unico por worker+run+random: varios workers rodam em paralelo no
+        # mesmo perfil_base — nome compartilhado colide e o cleanup rmtree
+        # chega a deletar perfil EM USO por outro worker (launch falha)
+        p = (self.perfil_base /
+             f"run{self.worker_id}_{self._run_counter}_{secrets.token_hex(3)}")
         runs = sorted(self.perfil_base.glob("run*"), key=lambda x: x.stat().st_mtime)
-        for old in runs[:-2]:
+        for old in runs[:-9]:
             import shutil
             shutil.rmtree(old, ignore_errors=True)
         return p
