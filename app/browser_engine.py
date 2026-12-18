@@ -423,6 +423,83 @@ class BrowserWorker:
         except Exception:
             pass
 
+    async def _resolver_desafio_proprio(self, page, max_rodadas: int = 6,
+                                        prazo_s: int = 240) -> bool:
+        """Resolve o desafio hCaptcha com o MEU mouse (bezier, assinatura
+        comportamental humana) e o cerebro do Gemini. O token do proprio
+        widget carrega a assinatura dos MEUS cliques — a RFB aceita (provado
+        no run acidental); o token do agente robotico recebe 400 WAF."""
+        from google import genai as ggen
+        from google.genai import types as gtypes
+
+        client = ggen.Client(api_key=self.gemini_key)
+        prazo = time.time() + prazo_s
+        prompt = ("Esta e uma imagem de um desafio hCaptcha (painel com "
+                  "pergunta no topo). Leia a pergunta e identifique ONDE "
+                  "clicar. Responda SOMENTE com JSON: "
+                  '{"cliques": [{"x": <pixel_x>, "y": <pixel_y>}], '
+                  '"botao": "verificar"|"proximo"|"nenhum"} — coordenadas em '
+                  "pixels da imagem, centro exato de cada objeto alvo; se a "
+                  "pergunta pedir para clicar em varios, liste todos.")
+
+        async def _rect_desafio():
+            return await page.evaluate("""() => {
+                for (const f of document.querySelectorAll('iframe')) {
+                    const s = f.src || '';
+                    if (!s.includes('hcaptcha')) continue;
+                    const r = f.getBoundingClientRect();
+                    if (r.height > 300 && r.width > 300)
+                        return {x: r.x, y: r.y, w: r.width, h: r.height};
+                }
+                return null;
+            }""")
+
+        while time.time() < prazo:
+            if await self._token_widget(page):
+                return True
+            rect = await _rect_desafio()
+            if not rect:
+                await asyncio.sleep(2)
+                continue
+            x, y = int(rect["x"]), int(rect["y"])
+            w, h = int(rect["w"]), int(rect["h"])
+            clip = {"x": max(0, x), "y": max(0, y),
+                    "width": min(w, 1366 - x), "height": min(h, 900 - y)}
+            try:
+                img_bytes = await page.screenshot(clip=clip)
+                resp = await asyncio.wait_for(
+                    client.aio.models.generate_content(
+                        model="gemini-3.5-flash",
+                        contents=[prompt, gtypes.Part.from_bytes(
+                            data=img_bytes, mime_type="image/png")]),
+                    timeout=60)
+                txt = resp.text or ""
+                m = re.search(r"\{.*\}", txt, re.S)
+                if not m:
+                    await asyncio.sleep(2)
+                    continue
+                plano = json.loads(m.group(0))
+                cliques = plano.get("cliques", [])[:12] or []
+                log.info("desafio: %d clique(s) do plano", len(cliques))
+                for c in cliques:
+                    cx, cy = x + int(c.get("x", 0)), y + int(c.get("y", 0))
+                    if 0 < cx < 1366 and 0 < cy < 900:
+                        await self._click(page, x=cx, y=cy)
+                        await asyncio.sleep(random.uniform(0.4, 0.9))
+                botao = plano.get("botao", "verificar")
+                if botao in ("verificar", "proximo"):
+                    await self._click(page, x=x + w - 55, y=y + h - 28)
+                    await asyncio.sleep(1.5)
+            except Exception as e:
+                log.warning("solver desafio: %s", str(e)[:110])
+                await asyncio.sleep(3)
+            # aguarda o resultado da rodada (novo desafio / pagina nova / fim)
+            for _ in range(10):
+                if await self._token_widget(page):
+                    return True
+                await asyncio.sleep(1.5)
+        return bool(await self._token_widget(page))
+
     async def _guard_fecha(self, page):
         """Guarda do modo 2captcha: esconde o overlay do desafio e deixa o
         picker continuar (o dialog fica intacto embaixo)."""
@@ -594,6 +671,48 @@ class BrowserWorker:
                             path=f"/tmp/opencode/engine_w{self.worker_id}.png")
                         return {"status": "ERRO_BROWSER",
                                 "erro": "consulta nao capturada (2captcha)"}
+                    r0 = respostas_api[-1]
+                    st_http = r0.status
+                    try:
+                        body_txt = await r0.text()
+                    except Exception:
+                        body_txt = ""
+                    if st_http != 200:
+                        log.info("consulta http=%s body=%s", st_http,
+                                 str(body_txt)[:250])
+                    return {"status": "OK" if st_http == 200
+                            else f"HTTP_{st_http}",
+                            "http": st_http, "body": body_txt}
+
+                # ---- modo proprio: o desafio do widget resolvido com o MEU
+                # mouse (bezier humano) + o cerebro do Gemini. O token do
+                # widget carrega a assinatura dos meus cliques — a RFB aceita;
+                # o token do agente robotico recebe 400 WAF.
+                if os.getenv("CAPTCHA_MODO", "proprio") == "proprio":
+                    estado = await self._data_picker(page, data_nasc_ddmmaaaa)
+                    if estado != "ok":
+                        return {"status": "ERRO_BROWSER",
+                                "erro": f"date picker: {estado}"}
+                    await asyncio.sleep(random.uniform(0.8, 1.5))
+                    await self._click(page, x=560, y=409)   # checkbox
+                    await asyncio.sleep(4)
+                    if not await self._resolver_desafio_proprio(page):
+                        await page.screenshot(
+                            path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                        return {"status": "ERRO_CAPTCHA",
+                                "erro": "desafio proprio nao resolvido"}
+                    log.info("desafio proprio resolvido — token do widget")
+                    await asyncio.sleep(random.uniform(2.0, 3.5))
+                    await self._click(page, x=683, y=508)
+                    for _ in range(timeout_consulta_s):
+                        await asyncio.sleep(1)
+                        if respostas_api:
+                            break
+                    if not respostas_api:
+                        await page.screenshot(
+                            path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                        return {"status": "ERRO_BROWSER",
+                                "erro": "consulta nao capturada (proprio)"}
                     r0 = respostas_api[-1]
                     st_http = r0.status
                     try:
