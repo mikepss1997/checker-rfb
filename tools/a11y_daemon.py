@@ -53,16 +53,24 @@ def mail_criar():
 
 def signup(addr):
     """Tenta o signup: primeiro via IP direto da box, depois via GMProxies.
-    Rate-limit e por IP/subnet — dois peixes ao mismo tempo."""
+    Rate-limit e por IP/subnet — dois peixes al mismo tempo.
+    Contrato extraido do bundle do dashboard (main.cdc84498.js):
+    body {email, country, token, ref, language, gclid, oppref, aws-token,
+    azure-token} + header X-CSRF-Token."""
     ultimas = []
+    body = {"email": addr, "country": None, "token": None, "ref": None,
+            "language": "pt-BR", "gclid": "", "oppref": "",
+            "aws-token": None, "azure-token": None}
     for rotulo, proxies in (
             ("direto", None),
             ("proxy", {"http": PROXY_TPL.format(s=secrets.token_hex(4)),
                        "https": PROXY_TPL.format(s=secrets.token_hex(4))})):
         try:
             r = cr.post("https://accounts.hcaptcha.com/accessibility/signup",
-                        proxies=proxies, timeout=40, json={"email": addr},
-                        headers={"Origin": "https://dashboard.hcaptcha.com",
+                        proxies=proxies, timeout=40, json=body,
+                        headers={"Content-Type": "application/json",
+                                 "X-CSRF-Token": "",
+                                 "Origin": "https://dashboard.hcaptcha.com",
                                  "Referer": "https://dashboard.hcaptcha.com/signup?type=accessibility",
                                  "User-Agent": UA})
             print(f"signup[{rotulo}]:", r.status_code, r.text[:120], flush=True)
