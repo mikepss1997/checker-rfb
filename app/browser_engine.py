@@ -181,8 +181,10 @@ class BrowserWorker:
                 for _ in range(14):
                     await page.keyboard.press("Backspace")
                     await asyncio.sleep(0.07)
-            await page.keyboard.type(texto_digitos, delay=random.randint(280, 380))
-            await asyncio.sleep(random.uniform(0.9, 1.3))
+            # insert_text e atomico (colar) — keyboard.type derruba/reordena
+            # teclas no Flutter web do server (5/5 correto nas calibracoes)
+            await page.keyboard.insert_text(texto_digitos)
+            await asyncio.sleep(random.uniform(0.7, 1.0))
             val = (await self._input_ativo(page))["val"] or ""
             log.info("campo tent %d: '%s'", tent, val[:20])
             if self._digitos(val) == texto_digitos:
@@ -299,21 +301,21 @@ class BrowserWorker:
             return False
         try:
             await page.mouse.click(*DP_ICONE)
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(1.6)
             if aa <= ANO_INICIAL:
                 diff = ANO_INICIAL - aa
                 ciclos, resto = diff // 6, diff % 6
                 for _ in range(ciclos):
                     await page.mouse.click(*DP_HEADER)
-                    await asyncio.sleep(0.9)
+                    await asyncio.sleep(0.7)
                     await page.mouse.click(*DP_ANO_M6)
-                    await asyncio.sleep(0.55)
+                    await asyncio.sleep(0.4)
                 if resto:
                     await page.mouse.click(*DP_HEADER)
-                    await asyncio.sleep(0.9)
+                    await asyncio.sleep(0.7)
                     cx, cy = REM_CELL[resto]
                     await page.mouse.click(cx, cy)
-                    await asyncio.sleep(0.55)
+                    await asyncio.sleep(0.4)
                 passos = (12 - mm) % 12
                 seta = DP_MES_PREV
             else:
@@ -322,13 +324,13 @@ class BrowserWorker:
                 seta = DP_MES_NEXT
             for _ in range(passos):
                 await page.mouse.click(*seta)
-                await asyncio.sleep(0.35)
+                await asyncio.sleep(0.3)
             wd = calendar.weekday(aa, mm, 1)          # 0 = segunda
             pos = ((wd + 1) % 7) + (dd - 1)           # col 0 = domingo
             await page.mouse.click(DIA_COLS[pos % 7], DIA_ROWS[pos // 7])
-            await asyncio.sleep(0.6)
+            await asyncio.sleep(0.5)
             await page.mouse.click(*DP_OK)
-            await asyncio.sleep(1.4)
+            await asyncio.sleep(1.1)
             log.info("data_picker: %s aplicada", data_ddmmaaaa)
             return True
         except Exception as e:
@@ -397,7 +399,7 @@ class BrowserWorker:
                     except Exception:
                         pass
                     return {"status": "ERRO_BROWSER", "erro": "app nao carregou (flutter-view)"}
-                await page.wait_for_timeout(random.randint(9000, 12000))
+                await page.wait_for_timeout(random.randint(8000, 10000))
                 await self._bezier(page, random.randint(400, 900), random.randint(200, 450))
 
                 if not await self._digitar_verificado(page, 683, 160, cpf):
@@ -406,6 +408,16 @@ class BrowserWorker:
                 if not await self._data_picker(page, data_nasc_ddmmaaaa):
                     return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
                 await asyncio.sleep(random.uniform(0.8, 1.4))
+
+                # o hCaptcha abre o desafio SOZINHO (~45-60s apos o load) sem
+                # payload Utilizavel (zumbi: 'captcha payload timeout'). Se
+                # abrir antes do checkbox, falha rapida — a fila recarrega a
+                # pagina e a proxima tentativa ganha a corrida.
+                if await self._desafio_aberto(page):
+                    await page.screenshot(
+                        path=f"/tmp/opencode/engine_auto_w{self.worker_id}.png")
+                    return {"status": "ERRO_CAPTCHA",
+                            "erro": "desafio auto-aberto antes do checkbox"}
 
                 config = AgentConfig(
                     GEMINI_API_KEY=self.gemini_key,
