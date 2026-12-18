@@ -527,9 +527,8 @@ class BrowserWorker:
             try:
                 img_bytes = await page.screenshot(clip=clip)
                 try:
-                    await page.screenshot(
-                        clip=clip,
-                        path=f"/tmp/opencode/desafio_clip_{self.worker_id}.png")
+                    Path(f"/tmp/opencode/desafio_clip_{self.worker_id}.png") \
+                        .write_bytes(img_bytes)
                 except Exception:
                     pass
                 txt = ""
