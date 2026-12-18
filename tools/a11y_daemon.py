@@ -52,15 +52,27 @@ def mail_criar():
 
 
 def signup(addr):
-    pw = PROXY_TPL.format(s=secrets.token_hex(4))
-    proxies = {"http": pw, "https": pw}
-    r = cr.post("https://accounts.hcaptcha.com/accessibility/signup",
-                proxies=proxies, timeout=25, json={"email": addr},
-                headers={"Origin": "https://dashboard.hcaptcha.com",
-                         "Referer": "https://dashboard.hcaptcha.com/signup?type=accessibility",
-                         "User-Agent": UA})
-    print("signup:", r.status_code, r.text[:120], flush=True)
-    return r.status_code
+    """Tenta o signup: primeiro via IP direto da box, depois via GMProxies.
+    Rate-limit e por IP/subnet — dois peixes ao mismo tempo."""
+    ultimas = []
+    for rotulo, proxies in (
+            ("direto", None),
+            ("proxy", {"http": PROXY_TPL.format(s=secrets.token_hex(4)),
+                       "https": PROXY_TPL.format(s=secrets.token_hex(4))})):
+        try:
+            r = cr.post("https://accounts.hcaptcha.com/accessibility/signup",
+                        proxies=proxies, timeout=40, json={"email": addr},
+                        headers={"Origin": "https://dashboard.hcaptcha.com",
+                                 "Referer": "https://dashboard.hcaptcha.com/signup?type=accessibility",
+                                 "User-Agent": UA})
+            print(f"signup[{rotulo}]:", r.status_code, r.text[:120], flush=True)
+            if r.status_code == 429:
+                ultimas.append(429)
+                continue
+            return r.status_code
+        except Exception as e:
+            print(f"signup[{rotulo}] exc:", str(e)[:90], flush=True)
+    return ultimas[-1] if ultimas else 0
 
 
 def mail_poll(token, max_s=300):
@@ -123,7 +135,11 @@ def main():
         sys.exit(1)
     prazo = time.time() + 3600 * 6
     while time.time() < prazo:
-        st = signup(addr)
+        try:
+            st = signup(addr)
+        except Exception as e:
+            print("signup exc:", str(e)[:100], flush=True)
+            st = 0
         if st == 429:
             print("429 — aguardando 8 min", flush=True)
             time.sleep(480)
