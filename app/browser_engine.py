@@ -677,7 +677,10 @@ class BrowserWorker:
                 if not await self._digitar_verificado(page, 683, 160, cpf):
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
                 await asyncio.sleep(random.uniform(0.6, 1.2))
-                await self._injetar_ocultador(page)
+                # o ocultador (so desafios grandes) e do modo 2captcha — no
+                # proprio o desafio precisa VISIVEL para o solver
+                if os.getenv("CAPTCHA_MODO", "proprio") == "2captcha":
+                    await self._injetar_ocultador(page)
 
                 # ---- modo 2captcha: token humano remoto, injetado fresco no
                 # browser. As tentativas antigas falhavam por TTL (pipeline
