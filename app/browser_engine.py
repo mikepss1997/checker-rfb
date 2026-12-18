@@ -454,6 +454,7 @@ class BrowserWorker:
                 return null;
             }""")
 
+        itera = 0
         while time.time() < prazo:
             itera += 1
             if await self._token_widget(page):
