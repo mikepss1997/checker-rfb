@@ -455,10 +455,23 @@ class BrowserWorker:
             }""")
 
         while time.time() < prazo:
+            itera += 1
             if await self._token_widget(page):
                 return True
             rect = await _rect_desafio()
             if not rect:
+                if itera % 4 == 1:
+                    ifs = await page.evaluate("""() => {
+                        const out = [];
+                        for (const f of document.querySelectorAll('iframe')) {
+                            const r = f.getBoundingClientRect();
+                            out.push([(f.src || '').slice(-40),
+                                      Math.round(r.width), Math.round(r.height),
+                                      Math.round(r.x), Math.round(r.y)]);
+                        }
+                        return out;
+                    }""")
+                    log.info("iframes: %s", ifs)
                 await asyncio.sleep(2)
                 continue
             x, y = int(rect["x"]), int(rect["y"])
@@ -696,6 +709,7 @@ class BrowserWorker:
                     await asyncio.sleep(random.uniform(0.8, 1.5))
                     await self._click(page, x=560, y=409)   # checkbox
                     await asyncio.sleep(4)
+                    log.info("pos-checkbox: desafio=%s", await self._desafio_aberto(page))
                     if not await self._resolver_desafio_proprio(page):
                         await page.screenshot(
                             path=f"/tmp/opencode/engine_w{self.worker_id}.png")
