@@ -391,7 +391,8 @@ class BrowserWorker:
                         respostas_api.append(r)
 
                 def _on_request(r):
-                    if "consulta-restituicao/" in r.url:
+                    u = r.url
+                    if "consulta-restituicao/" in u:
                         hs = r.headers or {}
                         chaves = ("token", "h-captcha-response", "origem",
                                   "aplicativo", "servico", "so", "content-type",
@@ -399,10 +400,18 @@ class BrowserWorker:
                         info = {k: (str(hs.get(k, ""))[:20] + ("…" if
                                 len(str(hs.get(k, ""))) > 20 else ""))
                                 for k in chaves}
-                        log.info("REQ API %s hdr=%s", r.url[-70:], info)
+                        log.info("REQ API %s hdr=%s", u[-70:], info)
+                    elif "apprfb-restituicao/" in u:
+                        log.info("REQ APP %s", u[-80:])
+
+                def _on_appresp(r):
+                    if ("apprfb-restituicao/" in r.url
+                            and "consulta-restituicao/" not in r.url):
+                        log.info("RSP APP %s -> %s", r.url[-70:], r.status)
 
                 page.on("response", _on_response)
                 page.on("request", _on_request)
+                page.on("response", _on_appresp)
 
                 flutter_ok = False
                 for _g in range(3):
@@ -431,6 +440,16 @@ class BrowserWorker:
                         pass
                     return {"status": "ERRO_BROWSER", "erro": "app nao carregou (flutter-view)"}
                 await page.wait_for_timeout(random.randint(8000, 10000))
+                try:
+                    st = await page.evaluate(
+                        "() => ({ls: Object.keys(localStorage).map(k => k + '=' +"
+                        " String(localStorage.getItem(k)).slice(0, 36)).join('|')"
+                        ".slice(0, 380), ss: Object.keys(sessionStorage).map(k =>"
+                        " k + '=' + String(sessionStorage.getItem(k)).slice(0, 36))"
+                        ".join('|').slice(0, 380)})")
+                    log.info("STORAGE %s", st)
+                except Exception:
+                    pass
                 await self._bezier(page, random.randint(400, 900), random.randint(200, 450))
 
                 if not await self._digitar_verificado(page, 683, 160, cpf):
