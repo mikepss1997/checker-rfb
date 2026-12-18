@@ -518,19 +518,6 @@ class BrowserWorker:
                     if estado != "ok":
                         return {"status": "ERRO_BROWSER",
                                 "erro": f"date picker: {estado}"}
-                    # o desafio pode ter auto-aberto durante a espera do
-                    # token: fecha (Pular no canto inferior direito do painel,
-                    # depois clique na barreira fora do painel)
-                    for _f in range(3):
-                        if not await self._desafio_aberto(page):
-                            break
-                        await page.mouse.click(1046, 669)
-                        await asyncio.sleep(1.2)
-                        if await self._desafio_aberto(page):
-                            await page.mouse.click(250, 780)
-                            await asyncio.sleep(1.2)
-                    log.info("desafio aberto apos fechar: %s",
-                             await self._desafio_aberto(page))
                     inj = await page.evaluate(
                         """(t) => { let n = 0;
                             document.querySelectorAll(
@@ -540,7 +527,11 @@ class BrowserWorker:
                             return n; }""", token2c)
                     log.info("token 2captcha injetado em %d textarea(s)", inj)
                     await asyncio.sleep(random.uniform(1.5, 2.5))
-                    await self._click(page, x=683, y=508)
+                    # o desafio abre/fecha sozinho (ciclo do widget) — o
+                    # CONSULTAR e mirado na parte VISIVEL do botao (x<577,
+                    # fora do painel do desafio): funciona com overlay
+                    # aberto ou fechado
+                    await self._click(page, x=440, y=508)
                     for _ in range(timeout_consulta_s):
                         await asyncio.sleep(1)
                         if respostas_api:
