@@ -523,6 +523,12 @@ class BrowserWorker:
                     "width": min(w, 1366 - x), "height": min(h, 900 - y)}
             try:
                 img_bytes = await page.screenshot(clip=clip)
+                try:
+                    await page.screenshot(
+                        clip=clip,
+                        path=f"/tmp/opencode/desafio_clip_{self.worker_id}.png")
+                except Exception:
+                    pass
                 txt = ""
                 for modelo in ("gemini-3.5-flash", "gemini-3.5-flash-lite",
                                "gemini-2.5-flash"):
