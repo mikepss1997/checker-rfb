@@ -390,7 +390,19 @@ class BrowserWorker:
                     if "consulta-restituicao/" in r.url:
                         respostas_api.append(r)
 
+                def _on_request(r):
+                    if "consulta-restituicao/" in r.url:
+                        hs = r.headers or {}
+                        chaves = ("token", "h-captcha-response", "origem",
+                                  "aplicativo", "servico", "so", "content-type",
+                                  "referer", "x-requested-with")
+                        info = {k: (str(hs.get(k, ""))[:20] + ("…" if
+                                len(str(hs.get(k, ""))) > 20 else ""))
+                                for k in chaves}
+                        log.info("REQ API %s hdr=%s", r.url[-70:], info)
+
                 page.on("response", _on_response)
+                page.on("request", _on_request)
 
                 flutter_ok = False
                 for _g in range(3):
