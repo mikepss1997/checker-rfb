@@ -7,8 +7,8 @@ from pathlib import Path
 
 OUT = Path("/home/mk/ai-pen/checker-restituicao/a11y_cookies.json")
 EMAIL = "contato@pagguei.com"
-SENHA = "Pagguei@2026!"        # nova senha (apos o reset)
-SENHA_NOVA = "Pagguei@2026!"
+SENHA = "Pagguei@2026!Brasil"        # 19 chars (minimo do hCaptcha: 15)
+SENHA_NOVA = "Pagguei@2026!Brasil"
 
 
 async def main():
