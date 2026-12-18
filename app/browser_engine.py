@@ -280,16 +280,22 @@ class BrowserWorker:
         return False
 
     async def _desafio_aberto(self, page):
-        """True se o desafio interativo do hCaptcha está aberto (o iframe do
-        checkbox SEMPRE existe no DOM — não servir como sinal)."""
-        for f in page.frames:
-            if "newassets.hcaptcha.com" in f.url:
-                try:
-                    if await f.locator(".challenge-view").count() > 0:
-                        return True
-                except Exception:
-                    pass
-        return False
+        """True se o desafio interativo está aberto — detector GEOMÉTRICO:
+        o iframe do desafio tem ~600x620px visível; o do checkbox é 30x30.
+        (o .challenge-view dentro do frame não existe em todos os tipos de
+        desafio — o detector antigo ficava cego.)"""
+        try:
+            return await page.evaluate("""() => {
+                for (const f of document.querySelectorAll('iframe')) {
+                    const src = f.src || '';
+                    if (!src.includes('hcaptcha')) continue;
+                    const r = f.getBoundingClientRect();
+                    if (r.width > 300 && r.height > 300) return true;
+                }
+                return false;
+            }""")
+        except Exception:
+            return False
 
     async def _data_picker(self, page, data_ddmmaaaa: str, guard=None) -> str:
         """Seleciona a data pelo date picker do Flutter (grade determinística).
@@ -374,15 +380,14 @@ class BrowserWorker:
         return os.getenv("HC_ACCESSIBILITY", "")
 
     async def _guard_fecha(self, page):
-        """Guarda do modo 2captcha: se o desafio auto-abriu, fecha-o (Pular +
-        barreira) e deixa o picker CONTINUAR — o dialog fica intacto."""
-        if await self._desafio_aberto(page):
-            log.info("guard: desafio aberto no meio do picker — fechando")
-            await page.mouse.click(1046, 669)
-            await asyncio.sleep(1.0)
-            if await self._desafio_aberto(page):
-                await page.mouse.click(250, 780)
-                await asyncio.sleep(1.0)
+        """Guarda do modo 2captcha: se o desafio auto-abriu no meio do
+        picker, AGUARDA o auto-close do widget (o Pular só troca de página /
+        convoca outro desafio). O dialog fica intacto embaixo do overlay."""
+        for _ in range(20):
+            if not await self._desafio_aberto(page):
+                return False
+            await asyncio.sleep(2)
+        log.info("guard: desafio nao fechou em 40s — picker segue")
         return False
 
     # -------------------------------------------------- consulta
