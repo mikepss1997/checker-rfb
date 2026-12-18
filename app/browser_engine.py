@@ -48,6 +48,7 @@ DP_ANO_M6 = (757, 370)      # 2 linhas acima do centro = -6 anos
 DP_MES_PREV = (862, 302)    # seta '<' mês anterior ('>' fica em 907)
 DP_MES_NEXT = (907, 302)
 DP_OK = (895, 597)
+DP_CANCELAR = (819, 597)
 REM_CELL = {1: (652, 475), 2: (862, 422), 3: (757, 422),
             4: (652, 422), 5: (862, 370)}   # offsets -1..-5 do centro
 DIA_COLS = (619, 663, 707, 751, 798, 842, 886)   # D S T Q Q S S
@@ -285,32 +286,43 @@ class BrowserWorker:
                     pass
         return False
 
-    async def _data_picker(self, page, data_ddmmaaaa: str) -> bool:
+    async def _data_picker(self, page, data_ddmmaaaa: str, guard=None) -> str:
         """Seleciona a data pelo date picker do Flutter (grade determinística).
 
         Caminho validado por screenshots no Vultr:
           ícone -> modo ano (header) -> ciclos de -6 anos (2 linhas acima do
           centro) -> resto via célula da grade -> modo dia volta em DEZEMBRO
           do ano escolhido -> seta '<' até o mês -> dia por weekday -> OK.
-        Cliques diretos (sem bezier) para terminar antes do desafio automático
-        do hCaptcha (~45-60s após o load).
+        Cliques diretos (sem bezier) para ser rápido.
+
+        `guard`: callable async -> bool; avaliado ANTES de cada clique. Se o
+        desafio do hCaptcha abrir no meio (auto ~30s após o load), retorna
+        "desafio" para o chamador resolvê-lo e refazer o picker — cliques
+        vazados no overlay corrompem o dialog E o desafio.
+        Retorna "ok" | "desafio" | "falhou".
         """
         try:
             dd, mm, aa = (int(p) for p in data_ddmmaaaa.split("/"))
         except Exception:
             return False
         try:
+            if guard is not None and await guard():
+                return "desafio"
             await page.mouse.click(*DP_ICONE)
             await asyncio.sleep(1.6)
             if aa <= ANO_INICIAL:
                 diff = ANO_INICIAL - aa
                 ciclos, resto = diff // 6, diff % 6
                 for _ in range(ciclos):
+                    if guard is not None and await guard():
+                        return "desafio"
                     await page.mouse.click(*DP_HEADER)
                     await asyncio.sleep(0.7)
                     await page.mouse.click(*DP_ANO_M6)
                     await asyncio.sleep(0.4)
                 if resto:
+                    if guard is not None and await guard():
+                        return "desafio"
                     await page.mouse.click(*DP_HEADER)
                     await asyncio.sleep(0.7)
                     cx, cy = REM_CELL[resto]
@@ -323,8 +335,12 @@ class BrowserWorker:
                 passos = 12 * (aa - ANO_INICIAL - 1) + ((mm - 12) % 12)
                 seta = DP_MES_NEXT
             for _ in range(passos):
+                if guard is not None and await guard():
+                    return "desafio"
                 await page.mouse.click(*seta)
                 await asyncio.sleep(0.3)
+            if guard is not None and await guard():
+                return "desafio"
             wd = calendar.weekday(aa, mm, 1)          # 0 = segunda
             pos = ((wd + 1) % 7) + (dd - 1)           # col 0 = domingo
             await page.mouse.click(DIA_COLS[pos % 7], DIA_ROWS[pos // 7])
@@ -332,10 +348,10 @@ class BrowserWorker:
             await page.mouse.click(*DP_OK)
             await asyncio.sleep(1.1)
             log.info("data_picker: %s aplicada", data_ddmmaaaa)
-            return True
+            return "ok"
         except Exception as e:
             log.warning("data_picker falhou: %s", str(e)[:140])
-            return False
+            return "falhou"
 
     # -------------------------------------------------- consulta
     async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
@@ -405,28 +421,20 @@ class BrowserWorker:
                 if not await self._digitar_verificado(page, 683, 160, cpf):
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
                 await asyncio.sleep(random.uniform(0.6, 1.2))
-                if not await self._data_picker(page, data_nasc_ddmmaaaa):
-                    return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
-                await asyncio.sleep(random.uniform(0.8, 1.4))
 
-                # o hCaptcha abre o desafio SOZINHO (~45-60s apos o load) sem
-                # payload Utilizavel (zumbi: 'captcha payload timeout'). Se
-                # abrir antes do checkbox, falha rapida — a fila recarrega a
-                # pagina e a proxima tentativa ganha a corrida.
-                if await self._desafio_aberto(page):
-                    await page.screenshot(
-                        path=f"/tmp/opencode/engine_auto_w{self.worker_id}.png")
-                    return {"status": "ERRO_CAPTCHA",
-                            "erro": "desafio auto-aberto antes do checkbox"}
-
+                # agente construido ANTES do picker: o desafio do hCaptcha abre
+                # sozinho ~30s apos o load (sem clique no checkbox) e pode
+                # interromper o picker no meio — nesse caso resolvemos AGORA
+                # (o overlay fica sobre o dialog; os cliques do agente acertam)
+                # e refazemos o picker depois, com o timer ja gasto.
                 config = AgentConfig(
                     GEMINI_API_KEY=self.gemini_key,
                     CHALLENGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
                     IMAGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
                     SPATIAL_POINT_REASONER_MODEL="gemini-3.5-flash-lite",
                     SPATIAL_PATH_REASONER_MODEL="gemini-3.5-flash-lite",
-                    EXECUTION_TIMEOUT=200,
-                    RESPONSE_TIMEOUT=120,
+                    EXECUTION_TIMEOUT=120,
+                    RESPONSE_TIMEOUT=90,
                 )
                 agent = AgentV(page=page, agent_config=config)
 
@@ -453,25 +461,54 @@ class BrowserWorker:
 
                 agent.robotic_arm._capture_spatial_mapping = capture_resiliente
 
-                desafio_auto = await self._desafio_aberto(page)
-                if desafio_auto:
-                    log.info("desafio aberto automaticamente (timer hCaptcha)")
-                else:
-                    await agent.robotic_arm.click_checkbox()
-                    await asyncio.sleep(2)
-                    await self._injetar_hsw(page)
+                estado = await self._data_picker(page, data_nasc_ddmmaaaa,
+                                                 guard=self._desafio_aberto)
+                token = None
+                if estado == "desafio":
+                    log.info("desafio auto-aberto no meio do picker — resolvendo antes de terminar a data")
+                    try:
+                        await agent.wait_for_challenge()
+                    except Exception as e:
+                        log.warning("agente excecao: %s", str(e)[:100])
+                    for _ in range(12):
+                        token = await self._token_widget(page)
+                        if token:
+                            break
+                        await asyncio.sleep(1)
+                    if not token:
+                        await page.screenshot(
+                            path=f"/tmp/opencode/engine_auto_w{self.worker_id}.png")
+                        return {"status": "ERRO_CAPTCHA",
+                                "erro": "desafio auto-aberto sem token"}
+                    log.info("token obtido (desafio auto-aberto) — refazendo picker")
+                    try:
+                        await page.mouse.click(*DP_CANCELAR)  # fecha o dialog aberto
+                        await asyncio.sleep(1.2)
+                    except Exception:
+                        pass
+                    estado = await self._data_picker(page, data_nasc_ddmmaaaa,
+                                                     guard=self._desafio_aberto)
+                if estado == "falhou":
+                    return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
+                await asyncio.sleep(random.uniform(0.8, 1.4))
 
                 async def get_token():
                     return await self._token_widget(page)
 
-                token = None
-                for _ in range(0 if desafio_auto else 30):
-                    t = await get_token()
-                    if t:
-                        token = t
-                        log.info("passkey silencioso")
-                        break
-                    await asyncio.sleep(1)
+                if not token:
+                    desafio_auto = await self._desafio_aberto(page)
+                    if not desafio_auto:
+                        await agent.robotic_arm.click_checkbox()
+                        await asyncio.sleep(2)
+                        await self._injetar_hsw(page)
+                        for _ in range(30):
+                            token = await get_token()
+                            if token:
+                                log.info("passkey silencioso")
+                                break
+                            await asyncio.sleep(1)
+                    else:
+                        log.info("desafio aberto automaticamente (timer hCaptcha)")
 
                 if not token:
                     for rodada in range(1, 3):
@@ -480,20 +517,20 @@ class BrowserWorker:
                         except Exception as e:
                             log.warning("agente excecao: %s", str(e)[:100])
                         for _ in range(12):
-                            t = await get_token()
-                            if t:
-                                token = t
+                            token = await get_token()
+                            if token:
                                 break
                             await asyncio.sleep(1)
                         if token:
                             break
-                        # re-click apenas se sem token
-                        try:
-                            await agent.robotic_arm.click_checkbox()
-                            await asyncio.sleep(2)
-                            await self._injetar_hsw(page)
-                        except Exception:
-                            pass
+                        # re-click apenas se sem token E desafio nao aberto
+                        if rodada < 2 and not await self._desafio_aberto(page):
+                            try:
+                                await agent.robotic_arm.click_checkbox()
+                                await asyncio.sleep(2)
+                                await self._injetar_hsw(page)
+                            except Exception:
+                                pass
 
                 if not token:
                     await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
