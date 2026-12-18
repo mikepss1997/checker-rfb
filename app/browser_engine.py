@@ -380,9 +380,8 @@ class BrowserWorker:
         return os.getenv("HC_ACCESSIBILITY", "")
 
     async def _esconder_desafio(self, page):
-        """Esconde o overlay do desafio (display:none nos iframes hCaptcha
-        grandes): os cliques do picker/CONSULTAR alcancam a pagina real.
-        O token injetado nao depende do estado visual do widget."""
+        """Esconde o overlay do desafio: display:none no iframe grande E na
+        cadeia de pais fixed/absolute (o wrapper do widget tb bloqueacliq)."""
         try:
             n = await page.evaluate("""() => {
                 let n = 0;
@@ -391,14 +390,25 @@ class BrowserWorker:
                     if (!src.includes('hcaptcha')) continue;
                     const r = f.getBoundingClientRect();
                     if (r.width > 300 && r.height > 300) {
-                        f.style.display = 'none';
+                        let el = f.parentElement;
+                        for (let up = 0; up < 6 && el && el !== document.body;
+                             up++) {
+                            const cs = getComputedStyle(el);
+                            if (cs.position === 'fixed'
+                                    || cs.position === 'absolute') {
+                                el.style.display = 'none';
+                                n++;
+                                break;
+                            }
+                            el = el.parentElement;
+                        }
                         n++;
                     }
                 }
                 return n;
             }""")
             if n:
-                log.info("desafio escondido (%d iframe(s))", n)
+                log.info("desafio escondido (%d elem(s))", n)
             return n
         except Exception:
             return 0
@@ -558,10 +568,10 @@ class BrowserWorker:
                             return n; }""", token2c)
                     log.info("token 2captcha injetado em %d textarea(s)", inj)
                     await asyncio.sleep(random.uniform(1.5, 2.5))
-                    # o desafio abre/fecha sozinho (ciclo do widget) — o
-                    # CONSULTAR e mirado na parte VISIVEL do botao (x<577,
-                    # fora do painel do desafio): funciona com overlay
-                    # aberto ou fechado
+                    # o desafio pode ter re-aberto pos-reload: esconde o
+                    # overlay (iframe + wrapper) e clica imediatamente na
+                    # parte visivel do CONSULTAR
+                    await self._esconder_desafio(page)
                     await self._click(page, x=440, y=508)
                     for _ in range(timeout_consulta_s):
                         await asyncio.sleep(1)
