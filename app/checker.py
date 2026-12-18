@@ -64,7 +64,10 @@ async def consultar_via_browser(cpf: str, data_br: str, exercicio: int) -> dict:
     worker = await _obter_worker(0)
     r = await worker.consultar(cpf, data_br, exercicio)
     if r.get("status") != "OK":
-        return {"status": r.get("status", "ERRO_BROWSER"), "erro": r.get("erro"),
+        detalhe = r.get("erro") or ""
+        if r.get("http") and r.get("body"):
+            detalhe = f"HTTP {r['http']}: {str(r.get('body'))[:200]}"
+        return {"status": r.get("status", "ERRO_BROWSER"), "erro": detalhe or None,
                 "consulta": None, "bruto": None}
     import json as _json
     try:

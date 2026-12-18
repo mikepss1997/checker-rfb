@@ -564,6 +564,9 @@ class BrowserWorker:
                     return {"status": "ERRO_BROWSER", "erro": "consulta nao capturada"}
 
                 r0 = capturadas[-1]
+                if r0["status"] != 200:
+                    log.info("consulta http=%s body=%s", r0["status"],
+                             str(r0["body"])[:250])
                 return {"status": "OK" if r0["status"] == 200 else f"HTTP_{r0['status']}",
                         "http": r0["status"], "body": r0["body"]}
         finally:
