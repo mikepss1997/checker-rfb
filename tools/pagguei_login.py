@@ -2,6 +2,7 @@
 estiver verificada, o login estabelece a sessao e o cookie hc_accessibility."""
 import asyncio
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,30 +29,52 @@ async def main():
             await inp.click(timeout=15000)
             await page.keyboard.insert_text(EMAIL)
             await page.wait_for_timeout(800)
-            for sel in ["button:has-text('Continue')", "button:has-text('Next')",
-                        "button[type=submit]", "button:has-text('Log In')"]:
+            # botao de avancar: linguagem-agnostico
+            avancou = False
+            for sel in ["button[type=submit]",
+                        "button:has-text('Próximo')", "button:has-text('Next')",
+                        "button:has-text('Continue')", "button:has-text('Log In')",
+                        "button:has-text('Entrar')", "button:has-text('Sign In')"]:
                 loc = page.locator(sel).first
                 if await loc.count() > 0:
                     await loc.click(timeout=8000)
+                    avancou = True
                     break
+            print("avancou:", avancou, flush=True)
             await page.wait_for_timeout(5000)
-            try:
-                loc = page.get_by_text("Forgot password?", exact=True).first
-                await loc.click(timeout=8000)
-                print("clicou forgot", flush=True)
-            except Exception as e:
-                print("forgot exc:", str(e)[:80], flush=True)
+            # link 'esqueceu a senha' por regex no texto
+            href = await page.evaluate(
+                "() => { const el = [...document.querySelectorAll('a,button')]"
+                ".find(e => /forgot|esqueceu/i.test(e.textContent || ''));"
+                " return el ? (el.href || el.getAttribute('href') || '') : ''; }")
+            print("href forgot:", href[:60], flush=True)
+            if href:
+                alvo = href if href.startswith("http") else \
+                    "https://dashboard.hcaptcha.com" + href
+                await page.goto(alvo, timeout=60000, wait_until="domcontentloaded")
+            else:
+                try:
+                    loc = page.locator("a,button").filter(
+                        has_text=re.compile("forgot|esqueceu", re.I)).first
+                    await loc.click(timeout=8000)
+                except Exception as e:
+                    print("forgot exc:", str(e)[:80], flush=True)
             await page.wait_for_timeout(5000)
+            print("URL reset page:", page.url[:80], flush=True)
             await page.screenshot(path="/tmp/pag_reset1.png")
             inp = page.locator("input[type=email]").first
             await inp.click(timeout=15000)
             await page.keyboard.insert_text(EMAIL)
             await page.wait_for_timeout(700)
-            for sel in ["button:has-text('Submit')", "button[type=submit]"]:
+            enviado = False
+            for sel in ["button[type=submit]", "button:has-text('Submit')",
+                        "button:has-text('Enviar')", "button:has-text('Enviar')"]:
                 loc = page.locator(sel).first
                 if await loc.count() > 0:
                     await loc.click(timeout=8000)
+                    enviado = True
                     break
+            print("reset enviado:", enviado, flush=True)
             await page.wait_for_timeout(6000)
             await page.screenshot(path="/tmp/pag_reset2.png")
             txt = await page.evaluate("() => document.body.innerText.slice(0, 300)")
