@@ -373,6 +373,18 @@ class BrowserWorker:
             pass
         return os.getenv("HC_ACCESSIBILITY", "")
 
+    async def _guard_fecha(self, page):
+        """Guarda do modo 2captcha: se o desafio auto-abriu, fecha-o (Pular +
+        barreira) e deixa o picker CONTINUAR — o dialog fica intacto."""
+        if await self._desafio_aberto(page):
+            log.info("guard: desafio aberto no meio do picker — fechando")
+            await page.mouse.click(1046, 669)
+            await asyncio.sleep(1.0)
+            if await self._desafio_aberto(page):
+                await page.mouse.click(250, 780)
+                await asyncio.sleep(1.0)
+        return False
+
     # -------------------------------------------------- consulta
     async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
                         timeout_consulta_s: int = 90) -> dict:
@@ -498,8 +510,11 @@ class BrowserWorker:
                     log.info("2captcha token em %.0fs (%s...)", time.time() - t0c,
                              str(token2c)[:14])
                     # picker PRIMEIRO (termina antes do timer de 30s do
-                    # desafio auto-aberto; a espera do token pode ser longa)
-                    estado = await self._data_picker(page, data_nasc_ddmmaaaa)
+                    # desafio auto-aberto; a espera do token pode ser longa).
+                    # A guarda FECHA o desafio no meio do picker e continua.
+                    estado = await self._data_picker(
+                        page, data_nasc_ddmmaaaa,
+                        guard=lambda: self._guard_fecha(page))
                     if estado != "ok":
                         return {"status": "ERRO_BROWSER",
                                 "erro": f"date picker: {estado}"}
