@@ -411,16 +411,14 @@ class BrowserWorker:
             return 0
 
     async def _injetar_ocultador(self, page):
-        """CSS deterministico: o iframe do desafio (src contem frame=challenge)
-        e seu container direto ficam SEMPRE display:none — o widget pode
-        criar/re-exibir a vontade, a regra se aplica a elementos novos.
-        O frame continua carregando (o estado do widget intacto) mas nunca
-        fica visivel/clicavel."""
+        """CSS deterministico: TODO iframe hCaptcha (checkbox e desafio — o
+        painel do desafio e o proprio iframe do checkbox expandido) fica
+        display:none para sempre. O JS dos frames continua rodando (os
+        textareas nascem normal); a UI nunca bloquea cliques."""
         try:
             await page.add_style_tag(content="""
-                iframe[src*="frame=challenge"] { display: none !important; }
-                div:has(> iframe[src*="frame=challenge"]) {
-                    display: none !important; }
+                iframe[src*="hcaptcha"] { display: none !important; }
+                div:has(> iframe[src*="hcaptcha"]) { display: none !important; }
             """)
         except Exception:
             pass
