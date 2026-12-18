@@ -413,6 +413,40 @@ class BrowserWorker:
         except Exception:
             return 0
 
+    async def _injetar_ocultador(self, page):
+        """setInterval que esconde o overlay do desafio a cada 250ms — o
+        widget re-exibe o desafio quando quer; o ocultador ganha a corrida
+        e os cliques do picker/CONSULTAR sempre alcancam a pagina."""
+        try:
+            await page.evaluate("""() => {
+                if (window.__ocultador) return;
+                window.__ocultador = setInterval(() => {
+                    try {
+                        for (const f of document.querySelectorAll('iframe')) {
+                            const src = f.src || '';
+                            if (!src.includes('hcaptcha')) continue;
+                            const r = f.getBoundingClientRect();
+                            if (r.width > 300 && r.height > 300) {
+                                f.style.display = 'none';
+                                let el = f.parentElement;
+                                for (let up = 0; up < 6 && el
+                                        && el !== document.body; up++) {
+                                    const cs = getComputedStyle(el);
+                                    if (cs.position === 'fixed'
+                                            || cs.position === 'absolute') {
+                                        el.style.display = 'none';
+                                        break;
+                                    }
+                                    el = el.parentElement;
+                                }
+                            }
+                        }
+                    } catch (e) {}
+                }, 250);
+            }""")
+        except Exception:
+            pass
+
     async def _guard_fecha(self, page):
         """Guarda do modo 2captcha: esconde o overlay do desafio e deixa o
         picker continuar (o dialog fica intacto embaixo)."""
@@ -528,6 +562,7 @@ class BrowserWorker:
                 if not await self._digitar_verificado(page, 683, 160, cpf):
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
                 await asyncio.sleep(random.uniform(0.6, 1.2))
+                await self._injetar_ocultador(page)
 
                 # ---- modo 2captcha: token humano remoto, injetado fresco no
                 # browser. As tentativas antigas falhavam por TTL (pipeline
@@ -552,6 +587,7 @@ class BrowserWorker:
                     await page.wait_for_selector("flutter-view", timeout=60000,
                                                  state="attached")
                     await page.wait_for_timeout(random.randint(7000, 9000))
+                    await self._injetar_ocultador(page)
                     if not await self._digitar_verificado(page, 683, 160, cpf):
                         return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado (pos-reload)"}
                     await asyncio.sleep(random.uniform(0.5, 1.0))
