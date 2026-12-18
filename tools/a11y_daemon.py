@@ -147,8 +147,8 @@ async def fluxo_browser(addr):
             if st in (200, 201):
                 break
 
-            # v3: refaz o POST SAME-ORIGIN de dentro de accounts.hcaptcha.com
-            # com o body capturado (token P1 incluso) — sem CORS no caminho
+            # v3.4: o POST vai via curl (o edge aceita o TLS do curl mas
+            # resetta o do camoucat) com o body capturado (token P1 incluso)
             if post_capture.get("body"):
                 try:
                     corpo = json.loads(post_capture["body"])
@@ -156,32 +156,24 @@ async def fluxo_browser(addr):
                     corpo = None
                 if corpo:
                     try:
-                        await page.goto("https://accounts.hcaptcha.com/privacy",
-                                        timeout=60000, wait_until="domcontentloaded")
-                        await page.wait_for_timeout(2500)
-                        res_so = await page.evaluate(
-                            """async (b) => {
-                                try {
-                                    const r = await fetch('https://accounts.hcaptcha.com/accessibility/signup',
-                                        {method: 'POST', credentials: 'include',
-                                         headers: {'Content-Type': 'application/json'},
-                                         body: JSON.stringify(b)});
-                                    return 'SO ' + r.status + ' ' +
-                                        (await r.text()).slice(0, 140);
-                                } catch (e) {
-                                    return 'SO-EXC ' + String(e).slice(0, 100);
-                                }
-                            }""", corpo)
-                        print("  ", res_so, flush=True)
-                        if "SO 200" in res_so or "SO 201" in res_so:
+                        r = cr.post(
+                            "https://accounts.hcaptcha.com/accessibility/signup",
+                            timeout=30, json=corpo,
+                            headers={"Content-Type": "application/json",
+                                     "Origin": "https://dashboard.hcaptcha.com",
+                                     "Referer": "https://dashboard.hcaptcha.com/signup?type=accessibility",
+                                     "User-Agent": UA})
+                        print("  CURL signup:", r.status_code, r.text[:130],
+                              flush=True)
+                        if r.status_code in (200, 201):
                             st = 200
                             break
-                        if "429" in res_so:
-                            print("  429 same-origin — 10 min", flush=True)
+                        if r.status_code == 429:
+                            print("  429 — 10 min", flush=True)
                             await asyncio.sleep(600)
                             continue
                     except Exception as e:
-                        print("  SO exc:", str(e)[:90], flush=True)
+                        print("  CURL exc:", str(e)[:90], flush=True)
 
             if st is None:
                 print("  sem resposta — 90s", flush=True)
