@@ -162,7 +162,7 @@ async def fluxo_browser(addr):
                         res_so = await page.evaluate(
                             """async (b) => {
                                 try {
-                                    const r = await fetch('/accessibility/signup',
+                                    const r = await fetch('https://accounts.hcaptcha.com/accessibility/signup',
                                         {method: 'POST', credentials: 'include',
                                          headers: {'Content-Type': 'application/json'},
                                          body: JSON.stringify(b)});
