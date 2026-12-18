@@ -480,14 +480,7 @@ class BrowserWorker:
                             path=f"/tmp/opencode/engine_auto_w{self.worker_id}.png")
                         return {"status": "ERRO_CAPTCHA",
                                 "erro": "desafio auto-aberto sem token"}
-                    log.info("token obtido (desafio auto-aberto) — refazendo picker")
-                    try:
-                        await page.mouse.click(*DP_CANCELAR)  # fecha o dialog aberto
-                        await asyncio.sleep(1.2)
-                    except Exception:
-                        pass
-                    estado = await self._data_picker(page, data_nasc_ddmmaaaa,
-                                                     guard=lambda: self._desafio_aberto(page))
+                    log.info("token obtido (desafio auto-aberto)")
                 if estado == "falhou":
                     return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
                 await asyncio.sleep(random.uniform(0.8, 1.4))
@@ -535,6 +528,22 @@ class BrowserWorker:
                 if not token:
                     await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
                     return {"status": "ERRO_CAPTCHA", "erro": "sem token"}
+
+                # fecha qualquer dialog remanescente (o OK do picker pode ter
+                # vazado para o overlay do desafio) e refaz o picker com o
+                # token em maos: deterministico, identico ao primeiro passe
+                try:
+                    await page.mouse.click(*DP_CANCELAR)
+                    await asyncio.sleep(1.0)
+                except Exception:
+                    pass
+                estado2 = await self._data_picker(
+                    page, data_nasc_ddmmaaaa,
+                    guard=lambda: self._desafio_aberto(page))
+                if estado2 != "ok":
+                    await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                    return {"status": "ERRO_BROWSER",
+                            "erro": f"date picker redo: {estado2}"}
 
                 if not await self._overlay_fechado(page):
                     log.warning("overlay nao fechou")
