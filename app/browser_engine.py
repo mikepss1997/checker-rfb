@@ -462,30 +462,6 @@ class BrowserWorker:
 
                 agent.robotic_arm._capture_spatial_mapping = capture_resiliente
 
-                estado = await self._data_picker(page, data_nasc_ddmmaaaa,
-                                                 guard=lambda: self._desafio_aberto(page))
-                token = None
-                if estado == "desafio":
-                    log.info("desafio auto-aberto no meio do picker — resolvendo antes de terminar a data")
-                    try:
-                        await agent.wait_for_challenge()
-                    except Exception as e:
-                        log.warning("agente excecao: %s", str(e)[:100])
-                    for _ in range(12):
-                        token = await self._token_widget(page)
-                        if token:
-                            break
-                        await asyncio.sleep(1)
-                    if not token:
-                        await page.screenshot(
-                            path=f"/tmp/opencode/engine_auto_w{self.worker_id}.png")
-                        return {"status": "ERRO_CAPTCHA",
-                                "erro": "desafio auto-aberto sem token"}
-                    log.info("token obtido (desafio auto-aberto)")
-                if estado == "falhou":
-                    return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
-                await asyncio.sleep(random.uniform(0.8, 1.4))
-
                 async def get_token():
                     return await self._token_widget(page)
 
@@ -493,20 +469,22 @@ class BrowserWorker:
                     logging.getLogger("hcaptcha_challenger").setLevel(logging.DEBUG)
                     logging.getLogger("hcaptcha_challenger.agent").setLevel(logging.DEBUG)
 
-                if not token:
-                    desafio_auto = await self._desafio_aberto(page)
-                    if not desafio_auto:
-                        await agent.robotic_arm.click_checkbox()
-                        await asyncio.sleep(2)
-                        for _ in range(30):
-                            token = await get_token()
-                            if token:
-                                log.info("passkey silencioso")
-                                break
-                            await asyncio.sleep(1)
-                    else:
-                        log.info("desafio aberto automaticamente (timer hCaptcha)")
-
+                # ---- 1) CAPTCHA ANTES DO FORM: o ciclo click_checkbox ->
+                # desafio (payload completo, solve ~45s) e o caminho provado.
+                # Feito logo apos o CPF (~15s pos-load), ganha do timer auto
+                # (~30s) e o date picker roda depois sem interrupcao.
+                token = None
+                if await self._desafio_aberto(page):
+                    log.info("desafio auto-aberto antes do checkbox")
+                else:
+                    await agent.robotic_arm.click_checkbox()
+                    await asyncio.sleep(2)
+                    for _ in range(30):
+                        token = await get_token()
+                        if token:
+                            log.info("passkey silencioso")
+                            break
+                        await asyncio.sleep(1)
                 if not token:
                     for rodada in range(1, 3):
                         try:
@@ -527,26 +505,39 @@ class BrowserWorker:
                                 await asyncio.sleep(2)
                             except Exception:
                                 pass
-
                 if not token:
                     await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
                     return {"status": "ERRO_CAPTCHA", "erro": "sem token"}
 
-                # fecha qualquer dialog remanescente (o OK do picker pode ter
-                # vazado para o overlay do desafio) e refaz o picker com o
-                # token em maos: deterministico, identico ao primeiro passe
-                try:
-                    await page.mouse.click(*DP_CANCELAR)
-                    await asyncio.sleep(1.0)
-                except Exception:
-                    pass
-                estado2 = await self._data_picker(
-                    page, data_nasc_ddmmaaaa,
-                    guard=lambda: self._desafio_aberto(page))
-                if estado2 != "ok":
-                    await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
-                    return {"status": "ERRO_BROWSER",
-                            "erro": f"date picker redo: {estado2}"}
+                # ---- 2) date picker (desafio ja encerrado, formulario limpo)
+                estado = await self._data_picker(page, data_nasc_ddmmaaaa,
+                                                 guard=lambda: self._desafio_aberto(page))
+                if estado == "desafio":
+                    # raro: timer auto disparou tarde — resolve e refaz
+                    log.info("desafio no meio do picker (tarde) — resolvendo")
+                    try:
+                        await agent.wait_for_challenge()
+                    except Exception as e:
+                        log.warning("agente excecao: %s", str(e)[:100])
+                    tok2 = None
+                    for _ in range(12):
+                        tok2 = await get_token()
+                        if tok2:
+                            break
+                        await asyncio.sleep(1)
+                    if not tok2:
+                        await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
+                        return {"status": "ERRO_CAPTCHA", "erro": "desafio tardio sem token"}
+                    try:
+                        await page.mouse.click(*DP_CANCELAR)
+                        await asyncio.sleep(1.2)
+                    except Exception:
+                        pass
+                    estado = await self._data_picker(page, data_nasc_ddmmaaaa,
+                                                     guard=lambda: self._desafio_aberto(page))
+                if estado != "ok":
+                    return {"status": "ERRO_BROWSER", "erro": f"date picker: {estado}"}
+                await asyncio.sleep(random.uniform(0.8, 1.4))
 
                 if not await self._overlay_fechado(page):
                     log.warning("overlay nao fechou")
