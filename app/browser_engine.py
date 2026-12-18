@@ -280,15 +280,12 @@ class BrowserWorker:
         return False
 
     async def _desafio_aberto(self, page):
-        """True se o desafio interativo está aberto — detector GEOMÉTRICO:
-        o iframe do desafio tem ~600x620px visível; o do checkbox é 30x30.
-        (o .challenge-view dentro do frame não existe em todos os tipos de
-        desafio — o detector antigo ficava cego.)"""
+        """True se o desafio está aberto — mesmo seletor do ocultador CSS
+        (iframe frame=challenge com dimensões; display:none = 0px = falso)."""
         try:
             return await page.evaluate("""() => {
-                for (const f of document.querySelectorAll('iframe')) {
-                    const src = f.src || '';
-                    if (!src.includes('hcaptcha')) continue;
+                for (const f of
+                        document.querySelectorAll('iframe[src*="frame=challenge"]')) {
                     const r = f.getBoundingClientRect();
                     if (r.width > 300 && r.height > 300) return true;
                 }
@@ -414,36 +411,17 @@ class BrowserWorker:
             return 0
 
     async def _injetar_ocultador(self, page):
-        """setInterval que esconde o overlay do desafio a cada 250ms — o
-        widget re-exibe o desafio quando quer; o ocultador ganha a corrida
-        e os cliques do picker/CONSULTAR sempre alcancam a pagina."""
+        """CSS deterministico: o iframe do desafio (src contem frame=challenge)
+        e seu container direto ficam SEMPRE display:none — o widget pode
+        criar/re-exibir a vontade, a regra se aplica a elementos novos.
+        O frame continua carregando (o estado do widget intacto) mas nunca
+        fica visivel/clicavel."""
         try:
-            await page.evaluate("""() => {
-                if (window.__ocultador) return;
-                window.__ocultador = setInterval(() => {
-                    try {
-                        for (const f of document.querySelectorAll('iframe')) {
-                            const src = f.src || '';
-                            if (!src.includes('hcaptcha')) continue;
-                            const r = f.getBoundingClientRect();
-                            if (r.width > 300 && r.height > 300) {
-                                f.style.display = 'none';
-                                let el = f.parentElement;
-                                for (let up = 0; up < 6 && el
-                                        && el !== document.body; up++) {
-                                    const cs = getComputedStyle(el);
-                                    if (cs.position === 'fixed'
-                                            || cs.position === 'absolute') {
-                                        el.style.display = 'none';
-                                        break;
-                                    }
-                                    el = el.parentElement;
-                                }
-                            }
-                        }
-                    } catch (e) {}
-                }, 250);
-            }""")
+            await page.add_style_tag(content="""
+                iframe[src*="frame=challenge"] { display: none !important; }
+                div:has(> iframe[src*="frame=challenge"]) {
+                    display: none !important; }
+            """)
         except Exception:
             pass
 
