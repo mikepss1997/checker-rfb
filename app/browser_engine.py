@@ -533,12 +533,19 @@ class BrowserWorker:
                                 "erro": f"2captcha: {str(e)[:90]}"}
                     log.info("2captcha token em %.0fs (%s...)", time.time() - t0c,
                              str(token2c)[:14])
-                    # picker PRIMEIRO (termina antes do timer de 30s do
-                    # desafio auto-aberto; a espera do token pode ser longa).
-                    # A guarda FECHA o desafio no meio do picker e continua.
-                    estado = await self._data_picker(
-                        page, data_nasc_ddmmaaaa,
-                        guard=lambda: self._guard_fecha(page))
+
+                    # RELOAD: a pagina fresca zera o ciclo do desafio
+                    # auto-aberto; o token 2captcha sobrevive (validacao por
+                    # sitekey, TTL ~2min). Janela pos-reload: CPF+picker+
+                    # CONSULTAR em ~25s, antes do desafio re-abrir.
+                    await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
+                    await page.wait_for_selector("flutter-view", timeout=60000,
+                                                 state="attached")
+                    await page.wait_for_timeout(random.randint(7000, 9000))
+                    if not await self._digitar_verificado(page, 683, 160, cpf):
+                        return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado (pos-reload)"}
+                    await asyncio.sleep(random.uniform(0.5, 1.0))
+                    estado = await self._data_picker(page, data_nasc_ddmmaaaa)
                     if estado != "ok":
                         return {"status": "ERRO_BROWSER",
                                 "erro": f"date picker: {estado}"}
