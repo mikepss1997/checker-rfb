@@ -568,8 +568,8 @@ class BrowserWorker:
                     continue
                 cliques = (plano.get("cliques") or plano.get("clicks")
                            or plano.get("pontos") or [])
-                log.info("desafio: %d clique(s) do plano (%s)",
-                         len(cliques), str(plano)[:80])
+                log.info("desafio rect=(%s,%s %sx%s) -> %d clique(s)",
+                         int(x), int(y), int(w), int(h), len(cliques))
                 for c in cliques:
                     cx, cy = x + int(c.get("x", 0)), y + int(c.get("y", 0))
                     if 0 < cx < 1366 and 0 < cy < 900:
