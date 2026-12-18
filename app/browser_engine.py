@@ -466,7 +466,7 @@ class BrowserWorker:
             pass
 
     async def _resolver_desafio_proprio(self, page, max_rodadas: int = 6,
-                                        prazo_s: int = 240) -> bool:
+                                        prazo_s: int = 420) -> bool:
         """Resolve o desafio hCaptcha com o MEU mouse (bezier, assinatura
         comportamental humana) e o cerebro do Gemini. O token do proprio
         widget carrega a assinatura dos MEUS cliques — a RFB aceita (provado
@@ -523,13 +523,23 @@ class BrowserWorker:
                     "width": min(w, 1366 - x), "height": min(h, 900 - y)}
             try:
                 img_bytes = await page.screenshot(clip=clip)
-                resp = await asyncio.wait_for(
-                    client.aio.models.generate_content(
-                        model="gemini-3.5-flash",
-                        contents=[prompt, gtypes.Part.from_bytes(
-                            data=img_bytes, mime_type="image/png")]),
-                    timeout=60)
-                txt = resp.text or ""
+                txt = ""
+                for modelo in ("gemini-3.5-flash", "gemini-3.5-flash-lite",
+                               "gemini-2.5-flash"):
+                    try:
+                        resp = await asyncio.wait_for(
+                            client.aio.models.generate_content(
+                                model=modelo,
+                                contents=[prompt, gtypes.Part.from_bytes(
+                                    data=img_bytes, mime_type="image/png")]),
+                            timeout=45)
+                        txt = resp.text or ""
+                        if txt.strip():
+                            break
+                        log.warning("gemini %s: resposta vazia", modelo)
+                    except Exception as e:
+                        log.warning("gemini %s: %s", modelo, str(e)[:70])
+                        await asyncio.sleep(4)
                 m = re.search(r"\{.*\}", txt, re.S)
                 if not m:
                     await asyncio.sleep(2)
