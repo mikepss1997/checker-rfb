@@ -11,7 +11,22 @@ env = open("/opt/checker-rfb/.env" if len(sys.argv) < 2 else sys.argv[1]).read()
 uri = re.search(r"MONGO_URI=(.*)", env).group(1).strip().strip('"')
 db = MongoClient(uri, serverSelectionTimeoutMS=8000)["checker_rfb"]
 
-q = {"status": "erro"}
+q = {"status": "erro",
+     "erro": {"$in": [
+         "cpf nao digitado",
+         "date picker falhou",
+         "sem token",
+         "consulta nao capturada",
+         "consulta nao capturada (2captcha)",
+     ]}}
+# 400 do WAF antigo + variantes do desafio: prefixo
+q["$or"] = [
+    {"erro": {"$regex": "^HTTP 400: Prezado"}},
+    {"erro": {"$regex": "^HTTP_400"}},
+    {"erro": {"$regex": "^data nao digitada"}},
+    {"erro": {"$regex": "^date picker"}},
+    {"erro": {"$regex": "^desafio"}},
+]
 if len(sys.argv) > 2:
     q["cpf"] = {"$regex": f"^{sys.argv[2]}"}
 
