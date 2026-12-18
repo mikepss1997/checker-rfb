@@ -145,10 +145,9 @@ class BrowserWorker:
         except Exception:
             return {"val": None, "ok": False}
 
-    async def _digitar_verificado(self, page, x, y, texto_digitos, max_tent=4):
-        """Digita digito-a-digito com keyboard.type (dispara o input event),
-        read-back por digito (avanco + ordem) e retry do digito que nao avancou.
-        O clear para o retry: Backspaces do fim (o Ctrl+A corrompe o flutter)."""
+    async def _digitar_verificado(self, page, x, y, texto_digitos, max_tent=5):
+        """Digita o campo inteiro, verifica, e em caso de erro limpa com
+        Backspaces (o Ctrl+A corrompe o flutter) e repete o campo inteiro."""
         for tent in range(1, max_tent + 1):
             await page.mouse.click(x, y)
             focou = False
@@ -159,35 +158,16 @@ class BrowserWorker:
                 await asyncio.sleep(0.25)
             await asyncio.sleep(random.uniform(0.4, 0.7))
             if tent > 1:
-                # limpa o campo com backspaces (o cursor ja esta no fim)
+                # limpa com backspaces (o cursor esta no fim apos o clique)
                 for _ in range(14):
                     await page.keyboard.press("Backspace")
-                    await asyncio.sleep(0.08)
-            ok_field = True
-            for ch in texto_digitos:
-                avancou = False
-                for _t2 in range(3):
-                    antes_val = (await self._input_ativo(page))["val"] or ""
-                    digitos_antes = len(self._digitos(antes_val))
-                    await page.keyboard.type(ch, delay=40)
-                    await asyncio.sleep(random.uniform(0.35, 0.55))
-                    depois_val = (await self._input_ativo(page))["val"] or ""
-                    digitos_depois = len(self._digitos(depois_val))
-                    if (digitos_depois == digitos_antes + 1
-                            and self._digitos(depois_val) == texto_digitos[:digitos_depois]):
-                        avancou = True
-                        break
-                    # nao avancou: o digito pode ter duplificado — backspace e repete
-                    await page.keyboard.press("Backspace")
-                    await asyncio.sleep(0.15)
-                if not avancou:
-                    ok_field = False
-                    break
-            if ok_field:
-                val = (await self._input_ativo(page))["val"] or ""
-                log.info("campo ok: '%s'", val[:20])
+                    await asyncio.sleep(0.07)
+            await page.keyboard.type(texto_digitos, delay=random.randint(280, 380))
+            await asyncio.sleep(random.uniform(0.9, 1.3))
+            val = (await self._input_ativo(page))["val"] or ""
+            log.info("campo tent %d: '%s'", tent, val[:20])
+            if self._digitos(val) == texto_digitos:
                 return True
-            log.info("campo tent %d falhou", tent)
         return False
 
     async def _bezier(self, page, tx, ty):
