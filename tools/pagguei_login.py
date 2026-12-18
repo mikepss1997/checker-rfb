@@ -107,11 +107,12 @@ async def main():
                     await pw_loc.nth(1).click(timeout=10000)
                     await page.keyboard.insert_text(SENHA_NOVA)
                     await page.wait_for_timeout(500)
-                for sel in ["button:has-text('Reset')", "button:has-text('Save')",
-                            "button:has-text('Set')", "button:has-text('Continue')",
+                for sel in ["button:has-text('Enviar')", "button:has-text('Submit')",
+                            "button:has-text('Reset')", "button:has-text('Save')",
                             "button[type=submit]"]:
                     loc = page.locator(sel).first
                     if await loc.count() > 0:
+                        print("clicando:", sel, flush=True)
                         await loc.click(timeout=8000)
                         break
                 await page.wait_for_timeout(8000)
