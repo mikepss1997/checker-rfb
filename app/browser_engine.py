@@ -541,19 +541,35 @@ class BrowserWorker:
                         log.warning("gemini %s: %s", modelo, str(e)[:70])
                         await asyncio.sleep(4)
                 m = re.search(r"\{.*\}", txt, re.S)
-                if not m:
+                plano = None
+                if m:
+                    try:
+                        plano = json.loads(m.group(0))
+                    except Exception:
+                        plano = None
+                if not plano:
+                    m2 = re.search(r"\[.*\]", txt, re.S)
+                    if m2:
+                        try:
+                            plano = {"cliques": json.loads(m2.group(0))}
+                        except Exception:
+                            plano = None
+                if not plano:
+                    log.info("gemini raw: %s", txt[:160])
                     await asyncio.sleep(2)
                     continue
-                plano = json.loads(m.group(0))
-                cliques = plano.get("cliques", [])[:12] or []
-                log.info("desafio: %d clique(s) do plano", len(cliques))
+                cliques = (plano.get("cliques") or plano.get("clicks")
+                           or plano.get("pontos") or [])
+                log.info("desafio: %d clique(s) do plano (%s)",
+                         len(cliques), str(plano)[:80])
                 for c in cliques:
                     cx, cy = x + int(c.get("x", 0)), y + int(c.get("y", 0))
                     if 0 < cx < 1366 and 0 < cy < 900:
                         await self._click(page, x=cx, y=cy)
                         await asyncio.sleep(random.uniform(0.4, 0.9))
-                botao = plano.get("botao", "verificar")
-                if botao in ("verificar", "proximo"):
+                botao = (plano.get("botao") or plano.get("button")
+                         or "verificar")
+                if botao in ("verificar", "proximo", "next"):
                     await self._click(page, x=x + w - 55, y=y + h - 28)
                     await asyncio.sleep(1.5)
             except Exception as e:
