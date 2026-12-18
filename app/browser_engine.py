@@ -364,7 +364,6 @@ class BrowserWorker:
         from hcaptcha_challenger import AgentV, AgentConfig
 
         perfil_run = self._perfil_para_run()
-        capturadas = []
         try:
             # proxy RESIDENCIAL por run: o IP datacenter (Vultr) e bloqueado
             # pelo WAF da RFB na API ("atributos que o caracteriza como um
@@ -377,20 +376,18 @@ class BrowserWorker:
                 page = await ctx.new_page()
                 await page.set_viewport_size({"width": 1366, "height": 900})
 
-                async def route_handler(route):
-                    u = route.request.url
-                    if "consulta-restituicao/" in u:
-                        try:
-                            resp = await route.fetch()
-                            capturadas.append({"status": resp.status,
-                                               "body": await resp.text()})
-                            await route.fulfill(response=resp)
-                            return
-                        except Exception:
-                            pass
-                    await route.continue_()
+                # captura NATIVA da resposta da API: o fetch e feito pelo
+                # PROPRIO app (TLS/headers/Sec-Fetch-* do browser). O route
+                # interception antigo reenviava a requisicao fora do browser
+                # (TLS do Node, sem fetch-metadata) e o WAF da RFB classificava
+                # o pedido como "acesso automatizado" (HTTP 400).
+                respostas_api = []
 
-                await ctx.route("**/*", route_handler)
+                def _on_response(r):
+                    if "consulta-restituicao/" in r.url:
+                        respostas_api.append(r)
+
+                page.on("response", _on_response)
 
                 flutter_ok = False
                 for _g in range(3):
@@ -548,23 +545,28 @@ class BrowserWorker:
                     log.warning("overlay nao fechou")
                 await asyncio.sleep(random.uniform(2.5, 4.5))
 
-                antes = len(capturadas)
                 await self._click(page, x=683, y=508)
                 for _ in range(timeout_consulta_s):
                     await asyncio.sleep(1)
-                    if len(capturadas) > antes:
+                    if respostas_api:
                         break
 
-                if len(capturadas) == antes:
+                if not respostas_api:
                     await page.screenshot(path=f"/tmp/opencode/engine_w{self.worker_id}.png")
                     return {"status": "ERRO_BROWSER", "erro": "consulta nao capturada"}
 
-                r0 = capturadas[-1]
-                if r0["status"] != 200:
-                    log.info("consulta http=%s body=%s", r0["status"],
-                             str(r0["body"])[:250])
-                return {"status": "OK" if r0["status"] == 200 else f"HTTP_{r0['status']}",
-                        "http": r0["status"], "body": r0["body"]}
+                r0 = respostas_api[-1]
+                status_http = r0.status
+                try:
+                    body_txt = await r0.text()
+                except Exception as e:
+                    body_txt = ""
+                    log.warning("body indisponivel: %s", str(e)[:80])
+                if status_http != 200:
+                    log.info("consulta http=%s body=%s", status_http,
+                             str(body_txt)[:250])
+                return {"status": "OK" if status_http == 200 else f"HTTP_{status_http}",
+                        "http": status_http, "body": body_txt}
         finally:
             self._derrubar_bridge()
 
