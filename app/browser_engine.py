@@ -364,9 +364,12 @@ class BrowserWorker:
         from hcaptcha_challenger import AgentV, AgentConfig
 
         perfil_run = self._perfil_para_run()
-        proxy_cfg = None
         capturadas = []
         try:
+            # proxy RESIDENCIAL por run: o IP datacenter (Vultr) e bloqueado
+            # pelo WAF da RFB na API ("atributos que o caracteriza como um
+            # acesso automatizado"). Sessao stick.y (hardsession) por run.
+            proxy_cfg = self._proxy_config() if self.proxy_template else None
             async with Camoufox(headless=True, geoip=False, humanize=True,
                                 persistent_context=True,
                                 user_data_dir=str(perfil_run),
@@ -391,7 +394,6 @@ class BrowserWorker:
 
                 flutter_ok = False
                 for _g in range(3):
-                    proxy_cfg = self._proxy_config()  # nova sessao/exit por tentativa
                     try:
                         await page.goto(APP, timeout=90000, wait_until="domcontentloaded")
                     except Exception as e:
