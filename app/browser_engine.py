@@ -2,8 +2,10 @@
 
 Arquitetura vencedora (validada E2E com HTTP 200):
 1. camoufox (anti-detect Firefox) — IP DIRETO da box (limpo -> passkey silencioso)
-2. Campos preenchidos com digitação verificada dígito-a-dígito (read-back no
-   input nativo `flt-text-editing` do Flutter web)
+2. CPF digitado com verificação (read-back do input nativo `flt-text-editing`);
+   DATA selecionada pelo date picker do Flutter (grade determinística de ciclos
+   de anos + seta de mês + dia por weekday — ver `_data_picker`; digitar a data
+   gera máscara embaralhada e NÃO é confiável)
 3. hsw.js injetado na página (proof-of-work correto no getcaptcha/checkcaptcha)
 4. Checkbox clicado via RoboticArm do agente; se não vier passkey, o agente
    resolve os desafios (grids/select/drag) com Gemini
@@ -17,6 +19,7 @@ Proxy opcional via PROXY_URL_TEMPLATE (para escala com IPs residenciais).
 
 import asyncio
 import base64
+import calendar
 import logging
 import random
 import re
@@ -34,6 +37,22 @@ log = logging.getLogger("checker.browser")
 APP = "https://www.restituicao.receita.fazenda.gov.br/"
 BRIDGE_PORT_BASE = 18200
 MOUSE_POS = (40, 40)
+
+# -------------------------------------------------- date picker (Flutter)
+# Mapeado por screenshots (viewport 1366x900, CSS px). O dialog abre em
+# 23/12/2006 (fixo no app). Grade de anos: 3 colunas, linhas de 3 anos
+# (cada linha ±3 anos); reabrir o modo ano RE-CENTRA no ano selecionado.
+DP_ICONE = (1047, 234)      # ícone do calendário no campo Data de Nascimento
+DP_HEADER = (692, 302)      # cabeçalho "mês ano" -> modo ano
+DP_ANO_M6 = (757, 370)      # 2 linhas acima do centro = -6 anos
+DP_MES_PREV = (862, 302)    # seta '<' mês anterior ('>' fica em 907)
+DP_MES_NEXT = (907, 302)
+DP_OK = (895, 597)
+REM_CELL = {1: (652, 475), 2: (862, 422), 3: (757, 422),
+            4: (652, 422), 5: (862, 370)}   # offsets -1..-5 do centro
+DIA_COLS = (619, 663, 707, 751, 798, 842, 886)   # D S T Q Q S S
+DIA_ROWS = (380, 414, 448, 482, 517, 551)
+ANO_INICIAL = 2006
 
 
 def _hsw_js_url_template(base_assets: str) -> str:
@@ -252,6 +271,70 @@ class BrowserWorker:
             await asyncio.sleep(0.5)
         return False
 
+    async def _desafio_aberto(self, page):
+        """True se o desafio interativo do hCaptcha está aberto (o iframe do
+        checkbox SEMPRE existe no DOM — não servir como sinal)."""
+        for f in page.frames:
+            if "newassets.hcaptcha.com" in f.url:
+                try:
+                    if await f.locator(".challenge-view").count() > 0:
+                        return True
+                except Exception:
+                    pass
+        return False
+
+    async def _data_picker(self, page, data_ddmmaaaa: str) -> bool:
+        """Seleciona a data pelo date picker do Flutter (grade determinística).
+
+        Caminho validado por screenshots no Vultr:
+          ícone -> modo ano (header) -> ciclos de -6 anos (2 linhas acima do
+          centro) -> resto via célula da grade -> modo dia volta em DEZEMBRO
+          do ano escolhido -> seta '<' até o mês -> dia por weekday -> OK.
+        Cliques diretos (sem bezier) para terminar antes do desafio automático
+        do hCaptcha (~45-60s após o load).
+        """
+        try:
+            dd, mm, aa = (int(p) for p in data_ddmmaaaa.split("/"))
+        except Exception:
+            return False
+        try:
+            await page.mouse.click(*DP_ICONE)
+            await asyncio.sleep(2.0)
+            if aa <= ANO_INICIAL:
+                diff = ANO_INICIAL - aa
+                ciclos, resto = diff // 6, diff % 6
+                for _ in range(ciclos):
+                    await page.mouse.click(*DP_HEADER)
+                    await asyncio.sleep(0.9)
+                    await page.mouse.click(*DP_ANO_M6)
+                    await asyncio.sleep(0.55)
+                if resto:
+                    await page.mouse.click(*DP_HEADER)
+                    await asyncio.sleep(0.9)
+                    cx, cy = REM_CELL[resto]
+                    await page.mouse.click(cx, cy)
+                    await asyncio.sleep(0.55)
+                passos = (12 - mm) % 12
+                seta = DP_MES_PREV
+            else:
+                # futuro: navega meses para frente a partir de dez/2006
+                passos = 12 * (aa - ANO_INICIAL - 1) + ((mm - 12) % 12)
+                seta = DP_MES_NEXT
+            for _ in range(passos):
+                await page.mouse.click(*seta)
+                await asyncio.sleep(0.35)
+            wd = calendar.weekday(aa, mm, 1)          # 0 = segunda
+            pos = ((wd + 1) % 7) + (dd - 1)           # col 0 = domingo
+            await page.mouse.click(DIA_COLS[pos % 7], DIA_ROWS[pos // 7])
+            await asyncio.sleep(0.6)
+            await page.mouse.click(*DP_OK)
+            await asyncio.sleep(1.4)
+            log.info("data_picker: %s aplicada", data_ddmmaaaa)
+            return True
+        except Exception as e:
+            log.warning("data_picker falhou: %s", str(e)[:140])
+            return False
+
     # -------------------------------------------------- consulta
     async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
                         timeout_consulta_s: int = 90) -> dict:
@@ -314,19 +397,15 @@ class BrowserWorker:
                     except Exception:
                         pass
                     return {"status": "ERRO_BROWSER", "erro": "app nao carregou (flutter-view)"}
-                await page.wait_for_timeout(random.randint(9000, 13000))
-                for _ in range(random.randint(2, 4)):
-                    await self._bezier(page, random.randint(400, 1000), random.randint(150, 500))
-                    await asyncio.sleep(random.uniform(0.3, 0.8))
+                await page.wait_for_timeout(random.randint(9000, 12000))
+                await self._bezier(page, random.randint(400, 900), random.randint(200, 450))
 
                 if not await self._digitar_verificado(page, 683, 160, cpf):
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
-                await asyncio.sleep(random.uniform(0.8, 1.5))
-                if not await self._digitar_verificado(page, 683, 244, data_nasc_ddmmaaaa):
-                    ult = await self._input_ativo(page)
-                    return {"status": "ERRO_BROWSER",
-                            "erro": f"data nao digitada (campo='{(ult.get('val') or '')[:20]}')"}
-                await asyncio.sleep(random.uniform(1.2, 2.2))
+                await asyncio.sleep(random.uniform(0.6, 1.2))
+                if not await self._data_picker(page, data_nasc_ddmmaaaa):
+                    return {"status": "ERRO_BROWSER", "erro": "date picker falhou"}
+                await asyncio.sleep(random.uniform(0.8, 1.4))
 
                 config = AgentConfig(
                     GEMINI_API_KEY=self.gemini_key,
@@ -362,15 +441,19 @@ class BrowserWorker:
 
                 agent.robotic_arm._capture_spatial_mapping = capture_resiliente
 
-                await agent.robotic_arm.click_checkbox()
-                await asyncio.sleep(2)
-                await self._injetar_hsw(page)
+                desafio_auto = await self._desafio_aberto(page)
+                if desafio_auto:
+                    log.info("desafio aberto automaticamente (timer hCaptcha)")
+                else:
+                    await agent.robotic_arm.click_checkbox()
+                    await asyncio.sleep(2)
+                    await self._injetar_hsw(page)
 
                 async def get_token():
                     return await self._token_widget(page)
 
                 token = None
-                for _ in range(30):
+                for _ in range(0 if desafio_auto else 30):
                     t = await get_token()
                     if t:
                         token = t
