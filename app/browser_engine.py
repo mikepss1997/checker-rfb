@@ -476,13 +476,16 @@ class BrowserWorker:
 
         client = ggen.Client(api_key=self.gemini_key)
         prazo = time.time() + prazo_s
-        prompt = ("Esta e uma imagem de um desafio hCaptcha (painel com "
-                  "pergunta no topo). Leia a pergunta e identifique ONDE "
-                  "clicar. Responda SOMENTE com JSON: "
+        prompt = ("Analise esta imagem: um painel de jogo com uma instrucao "
+                  "no topo (por exemplo, identificar animais ou objetos que "
+                  "atendem a uma descricao). Identifique CADA objeto da "
+                  "imagem que atende a instrucao e devolva SOMENTE JSON: "
                   '{"cliques": [{"x": <pixel_x>, "y": <pixel_y>}], '
-                  '"botao": "verificar"|"proximo"|"nenhum"} — coordenadas em '
-                  "pixels da imagem, centro exato de cada objeto alvo; se a "
-                  "pergunta pedir para clicar em varios, liste todos.")
+                  '"botao": "proximo"|"verificar"|"nenhum"} — o centro exato '
+                  "de cada objeto em pixels da imagem; o campo botao indica "
+                  "qual botao da base do painel confirmar depois dos "
+                  "cliques. Se a instrucao pedir varios objetos, liste "
+                  "todos.")
 
         async def _rect_desafio():
             return await page.evaluate("""() => {
