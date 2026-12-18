@@ -432,8 +432,8 @@ class BrowserWorker:
                     GEMINI_API_KEY=self.gemini_key,
                     CHALLENGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
                     IMAGE_CLASSIFIER_MODEL="gemini-3.5-flash-lite",
-                    SPATIAL_POINT_REASONER_MODEL="gemini-3.5-flash-lite",
-                    SPATIAL_PATH_REASONER_MODEL="gemini-3.5-flash-lite",
+                    SPATIAL_POINT_REASONER_MODEL="gemini-3.5-flash",
+                    SPATIAL_PATH_REASONER_MODEL="gemini-3.5-flash",
                     EXECUTION_TIMEOUT=120,
                     RESPONSE_TIMEOUT=90,
                 )
@@ -479,19 +479,22 @@ class BrowserWorker:
                 else:
                     await agent.robotic_arm.click_checkbox()
                     await asyncio.sleep(2)
-                    for _ in range(30):
+                    for _ in range(8):
                         token = await get_token()
                         if token:
                             log.info("passkey silencioso")
                             break
                         await asyncio.sleep(1)
                 if not token:
-                    for rodada in range(1, 3):
+                    # o hCaptcha deste app serve CADEIA de desafios (drag,
+                    # multi-select, single-select...) — o token so vem no fim;
+                    # cada wait_for_challenge resolve um elo
+                    for rodada in range(1, 7):
                         try:
                             await agent.wait_for_challenge()
                         except Exception as e:
                             log.warning("agente excecao: %s", str(e)[:100])
-                        for _ in range(12):
+                        for _ in range(20):
                             token = await get_token()
                             if token:
                                 break
@@ -499,7 +502,7 @@ class BrowserWorker:
                         if token:
                             break
                         # re-click apenas se sem token E desafio nao aberto
-                        if rodada < 2 and not await self._desafio_aberto(page):
+                        if not await self._desafio_aberto(page):
                             try:
                                 await agent.robotic_arm.click_checkbox()
                                 await asyncio.sleep(2)
