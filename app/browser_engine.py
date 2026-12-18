@@ -20,6 +20,7 @@ Proxy opcional via PROXY_URL_TEMPLATE (para escala com IPs residenciais).
 import asyncio
 import base64
 import calendar
+import json
 import logging
 import os
 import random
@@ -357,6 +358,21 @@ class BrowserWorker:
             log.warning("data_picker falhou: %s", str(e)[:140])
             return "falhou"
 
+    def _cookie_a11y(self) -> str:
+        """Cookie hc_accessibility (login de acessibilidade hCaptcha): o widget
+        passa automaticamente ou cai no desafio de TEXTO — token de alta
+        confianca, que a RFB aceita (o token de desafio resolvido por agente
+        recebe 400 'acesso automatizado')."""
+        try:
+            p = Path(__file__).parent.parent / "a11y_cookies.json"
+            if p.exists():
+                for c in json.loads(p.read_text()):
+                    if c.get("name") == "hc_accessibility":
+                        return c.get("value", "")
+        except Exception:
+            pass
+        return os.getenv("HC_ACCESSIBILITY", "")
+
     # -------------------------------------------------- consulta
     async def consultar(self, cpf: str, data_nasc_ddmmaaaa: str, exercicio: int,
                         timeout_consulta_s: int = 90) -> dict:
@@ -378,6 +394,17 @@ class BrowserWorker:
                                 proxy=proxy_cfg) as ctx:
                 page = await ctx.new_page()
                 await page.set_viewport_size({"width": 1366, "height": 900})
+
+                val_a11y = self._cookie_a11y()
+                if val_a11y:
+                    try:
+                        await ctx.add_cookies([{"name": "hc_accessibility",
+                                                "value": val_a11y,
+                                                "domain": ".hcaptcha.com",
+                                                "path": "/", "secure": True}])
+                        log.info("cookie a11y injetado")
+                    except Exception as e:
+                        log.warning("a11y cookie falhou: %s", str(e)[:80])
 
                 # captura NATIVA da resposta da API: o fetch e feito pelo
                 # PROPRIO app (TLS/headers/Sec-Fetch-* do browser). O route
