@@ -99,8 +99,20 @@ async def fluxo_browser(addr):
         def _on_resp(r):
             if "accessibility/signup" in r.url:
                 res_signup.append(r.status)
+                print("  RSP signup:", r.status, flush=True)
+
+        def _on_req(r):
+            if "accessibility/signup" in r.url:
+                print("  REQ signup:", r.method, "body:",
+                      str(r.post_data)[:80], flush=True)
+
+        def _on_fail(r):
+            if "accessibility/signup" in r.url:
+                print("  FAIL signup:", str(r.failure)[:60], flush=True)
 
         page.on("response", _on_resp)
+        page.on("request", _on_req)
+        page.on("requestfailed", _on_fail)
 
         await page.goto("https://dashboard.hcaptcha.com/signup?type=accessibility",
                         timeout=60000, wait_until="domcontentloaded")
@@ -133,7 +145,8 @@ async def fluxo_browser(addr):
             if st in (200, 201):
                 break
             if st is None:
-                await asyncio.sleep(30)
+                print("  sem resposta — 90s", flush=True)
+                await asyncio.sleep(90)
                 continue
             print("  429/erro — proxima tentativa em 10 min", flush=True)
             await asyncio.sleep(600)
