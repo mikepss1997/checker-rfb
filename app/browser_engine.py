@@ -493,7 +493,8 @@ class BrowserWorker:
                     const s = f.src || '';
                     if (!s.includes('hcaptcha')) continue;
                     const r = f.getBoundingClientRect();
-                    if (r.height > 300 && r.width > 300)
+                    if (r.height > 300 && r.width > 300 && r.y > 0
+                            && r.x >= 0 && r.y < 900)
                         return {x: r.x, y: r.y, w: r.width, h: r.height};
                 }
                 return null;
