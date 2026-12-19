@@ -585,10 +585,20 @@ class BrowserWorker:
                 log.warning("solver desafio: %s", str(e)[:110])
                 await asyncio.sleep(3)
             # aguarda o resultado da rodada (novo desafio / pagina nova / fim)
+            re_clicou = False
             for _ in range(10):
                 if await self._token_widget(page):
                     return True
-                await asyncio.sleep(1.5)
+                rect2 = await _rect_desafio()
+                if rect2:
+                    break
+                if not re_clicou and _ >= 6:
+                    # frame estacionado sem conclusao: re-click o checkbox
+                    # para o widget seguir (re-servir ou concluir)
+                    await self._click(page, x=560, y=409)
+                    re_clicou = True
+                    log.info("solver: re-click checkbox pos-rodada")
+                await asyncio.sleep(2)
         return bool(await self._token_widget(page))
 
     async def _guard_fecha(self, page):
