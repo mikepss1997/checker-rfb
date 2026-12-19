@@ -473,6 +473,7 @@ class BrowserWorker:
         no run acidental); o token do agente robotico recebe 400 WAF."""
         from google import genai as ggen
         from google.genai import types as gtypes
+        log.info("solver: inicio (prazo %ds)", prazo_s)
 
         if not getattr(self, "_gclient", None):
             self._gclient = await asyncio.wait_for(
@@ -510,6 +511,8 @@ class BrowserWorker:
         itera = 0
         while time.time() < prazo:
             itera += 1
+            if itera <= 3 or itera % 5 == 0:
+                log.info("solver: itera %d", itera)
             if await self._token_widget(page):
                 return True
             try:
@@ -824,7 +827,14 @@ class BrowserWorker:
                     await self._click(page, x=560, y=409)   # checkbox
                     await asyncio.sleep(4)
                     log.info("pos-checkbox: desafio=%s", await self._desafio_aberto(page))
-                    if not await self._resolver_desafio_proprio(page):
+                    ok_d = None
+                    try:
+                        ok_d = await self._resolver_desafio_proprio(page)
+                    except Exception as e:
+                        log.warning("resolver exc: %s",
+                                    str(e)[:120] or type(e).__name__)
+                        ok_d = False
+                    if not ok_d:
                         await page.screenshot(
                             path=f"/tmp/opencode/engine_w{self.worker_id}.png")
                         return {"status": "ERRO_CAPTCHA",
