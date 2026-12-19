@@ -483,8 +483,10 @@ class BrowserWorker:
         prazo = time.time() + prazo_s
         prompt = ("Analise a imagem: um painel com uma instrucao escrita no "
                   "topo (por exemplo, identificar animais ou objetos com uma "
-                  "caracteristica). PRIMEIRO decida quais objetos da imagem "
-                  "atendem EXATAMENTE a instrucao (sem incluir extras). "
+                  "caracteristica). LEIA A INSTRUCAO LITERALMENTE: se ela "
+                  "pedir 'o animal' ou 'o objeto' (SINGULAR), a resposta "
+                  "correta tem EXATAMENTE 1 clique; se pedir plural, clique "
+                  "em todos que atendem. Nao inclua extras. "
                   "DEPOIS devolva SOMENTE JSON: "
                   '{"cliques": [{"x": <pixel_x>, "y": <pixel_y>}], '
                   '"botao": "proximo"|"verificar"|"nenhum"} — o centro exato '
