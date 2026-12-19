@@ -476,16 +476,16 @@ class BrowserWorker:
 
         client = ggen.Client(api_key=self.gemini_key)
         prazo = time.time() + prazo_s
-        prompt = ("Analise esta imagem: um painel de jogo com uma instrucao "
-                  "no topo (por exemplo, identificar animais ou objetos que "
-                  "atendem a uma descricao). Identifique CADA objeto da "
-                  "imagem que atende a instrucao e devolva SOMENTE JSON: "
+        prompt = ("Analise a imagem: um painel com uma instrucao escrita no "
+                  "topo (por exemplo, identificar animais ou objetos com uma "
+                  "caracteristica). PRIMEIRO decida quais objetos da imagem "
+                  "atendem EXATAMENTE a instrucao (sem incluir extras). "
+                  "DEPOIS devolva SOMENTE JSON: "
                   '{"cliques": [{"x": <pixel_x>, "y": <pixel_y>}], '
                   '"botao": "proximo"|"verificar"|"nenhum"} — o centro exato '
-                  "de cada objeto em pixels da imagem; o campo botao indica "
-                  "qual botao da base do painel confirmar depois dos "
-                  "cliques. Se a instrucao pedir varios objetos, liste "
-                  "todos.")
+                  "de CADA objeto que atende, em pixels da imagem; se nenhum "
+                  "atende, cliques vazio. O campo botao = o botao da base do "
+                  "painel a apertar depois dos cliques.")
 
         async def _rect_desafio():
             return await page.evaluate("""() => {
