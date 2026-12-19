@@ -539,7 +539,8 @@ class BrowserWorker:
             clip = {"x": max(0, x), "y": max(0, y),
                     "width": min(w, 1366 - x), "height": min(h, 900 - y)}
             try:
-                img_bytes = await page.screenshot(clip=clip)
+                img_bytes = await asyncio.wait_for(
+                    page.screenshot(clip=clip), timeout=20)
                 try:
                     Path(f"/tmp/opencode/desafio_clip_{self.worker_id}.png") \
                         .write_bytes(img_bytes)
@@ -560,7 +561,8 @@ class BrowserWorker:
                             break
                         log.warning("gemini %s: resposta vazia", modelo)
                     except Exception as e:
-                        log.warning("gemini %s: %s", modelo, str(e)[:70])
+                        log.warning("gemini %s: %s", modelo,
+                                    str(e)[:70] or type(e).__name__)
                         await asyncio.sleep(4)
                 m = re.search(r"\{.*\}", txt, re.S)
                 plano = None
@@ -595,7 +597,8 @@ class BrowserWorker:
                     await self._click(page, x=x + w - 55, y=y + h - 28)
                     await asyncio.sleep(1.5)
             except Exception as e:
-                log.warning("solver desafio: %s", str(e)[:110])
+                log.warning("solver desafio: %s",
+                            str(e)[:90] or type(e).__name__)
                 await asyncio.sleep(3)
             # aguarda o resultado da rodada (novo desafio / pagina nova / fim)
             re_clicou = False
