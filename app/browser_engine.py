@@ -474,7 +474,12 @@ class BrowserWorker:
         from google import genai as ggen
         from google.genai import types as gtypes
 
-        client = ggen.Client(api_key=self.gemini_key)
+        if not getattr(self, "_gclient", None):
+            self._gclient = await asyncio.wait_for(
+                asyncio.get_running_loop().run_in_executor(
+                    None, lambda: ggen.Client(api_key=self.gemini_key)),
+                timeout=25)
+        client = self._gclient
         prazo = time.time() + prazo_s
         prompt = ("Analise a imagem: um painel com uma instrucao escrita no "
                   "topo (por exemplo, identificar animais ou objetos com uma "
@@ -488,7 +493,7 @@ class BrowserWorker:
                   "painel a apertar depois dos cliques.")
 
         async def _rect_desafio():
-            return await page.evaluate("""() => {
+            return await asyncio.wait_for(page.evaluate("""() => {
                 for (const f of document.querySelectorAll('iframe')) {
                     const s = f.src || '';
                     if (!s.includes('hcaptcha')) continue;
@@ -498,27 +503,33 @@ class BrowserWorker:
                         return {x: r.x, y: r.y, w: r.width, h: r.height};
                 }
                 return null;
-            }""")
+            }"""), timeout=12)
 
         itera = 0
         while time.time() < prazo:
             itera += 1
             if await self._token_widget(page):
                 return True
-            rect = await _rect_desafio()
+            try:
+                rect = await _rect_desafio()
+            except Exception:
+                rect = None
             if not rect:
                 if itera % 4 == 1:
-                    ifs = await page.evaluate("""() => {
-                        const out = [];
-                        for (const f of document.querySelectorAll('iframe')) {
-                            const r = f.getBoundingClientRect();
-                            out.push([(f.src || '').slice(-40),
-                                      Math.round(r.width), Math.round(r.height),
-                                      Math.round(r.x), Math.round(r.y)]);
-                        }
-                        return out;
-                    }""")
-                    log.info("iframes: %s", ifs)
+                    try:
+                        ifs = await asyncio.wait_for(page.evaluate("""() => {
+                            const out = [];
+                            for (const f of document.querySelectorAll('iframe')) {
+                                const r = f.getBoundingClientRect();
+                                out.push([(f.src || '').slice(-40),
+                                          Math.round(r.width), Math.round(r.height),
+                                          Math.round(r.x), Math.round(r.y)]);
+                            }
+                            return out;
+                        }"""), timeout=10)
+                        log.info("iframes: %s", ifs)
+                    except Exception as e:
+                        log.info("iframes dump falhou: %s", str(e)[:60])
                 await asyncio.sleep(2)
                 continue
             x, y = int(rect["x"]), int(rect["y"])
