@@ -67,10 +67,12 @@ async def main():
     log.info("worker %s no ar (pacing %.0fs)", WORKER_ID, PACING)
     processadas = 0
     while MAX_ITENS == 0 or processadas < MAX_ITENS:
-        itens = multiuser.claim_itens(WORKER_ID, n=5)
+        # 1 item por vez: itens segurados por horas viram alvo do reset de
+        # zumbis de outros workers (ping-pong eterno de "processando")
+        itens = multiuser.claim_itens(WORKER_ID, n=1)
         if not itens:
             multiuser.reseta_processando_zumbis()
-            multiuser.reseta_erros_para_retry()
+            multiuser.reseta_erros_para_retry(tentativas_max=5)
             await asyncio.sleep(15)
             continue
         for item in itens:

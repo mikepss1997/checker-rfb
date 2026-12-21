@@ -241,10 +241,13 @@ def concluir_lista_se_pronto(lid):
         db().listas.update_one({"_id": lid}, {"$set": {"status": "concluida"}})
 
 
-def reseta_erros_para_retry(tentativas_max: int = 2):
-    """Itens com erro voltam a pendente (ate N tentativas) — auto-recuperacao."""
+def reseta_erros_para_retry(tentativas_max: int = 5):
+    """Itens com erro voltam a pendente (ate N tentativas) — auto-recuperacao.
+    Exclui os terminais de dados (sem data no BDComp: retentar e perda de
+    tempo — o resultado e sempre o mesmo)."""
     db().consultas.update_many(
-        {"status": "erro", "tentativas": {"$lt": tentativas_max}},
+        {"status": "erro", "tentativas": {"$lt": tentativas_max},
+         "erro": {"$not": re.compile("sem data|BDComp|nao retornou data", re.I)}},
         {"$inc": {"tentativas": 1}, "$set": {"status": "pendente", "erro": None}})
 
 
