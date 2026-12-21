@@ -317,7 +317,7 @@ class BrowserWorker:
             if guard is not None and await guard():
                 return "desafio"
             await page.mouse.click(*DP_ICONE)
-            await asyncio.sleep(1.6)
+            await asyncio.sleep(1.3)
             if aa <= ANO_INICIAL:
                 diff = ANO_INICIAL - aa
                 ciclos, resto = diff // 6, diff % 6
@@ -325,17 +325,17 @@ class BrowserWorker:
                     if guard is not None and await guard():
                         return "desafio"
                     await page.mouse.click(*DP_HEADER)
-                    await asyncio.sleep(0.7)
+                    await asyncio.sleep(0.5)
                     await page.mouse.click(*DP_ANO_M6)
-                    await asyncio.sleep(0.4)
+                    await asyncio.sleep(0.3)
                 if resto:
                     if guard is not None and await guard():
                         return "desafio"
                     await page.mouse.click(*DP_HEADER)
-                    await asyncio.sleep(0.7)
+                    await asyncio.sleep(0.5)
                     cx, cy = REM_CELL[resto]
                     await page.mouse.click(cx, cy)
-                    await asyncio.sleep(0.4)
+                    await asyncio.sleep(0.3)
                 passos = (12 - mm) % 12
                 seta = DP_MES_PREV
             else:
@@ -346,15 +346,15 @@ class BrowserWorker:
                 if guard is not None and await guard():
                     return "desafio"
                 await page.mouse.click(*seta)
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(0.22)
             if guard is not None and await guard():
                 return "desafio"
             wd = calendar.weekday(aa, mm, 1)          # 0 = segunda
             pos = ((wd + 1) % 7) + (dd - 1)           # col 0 = domingo
             await page.mouse.click(DIA_COLS[pos % 7], DIA_ROWS[pos // 7])
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(0.4)
             await page.mouse.click(*DP_OK)
-            await asyncio.sleep(1.1)
+            await asyncio.sleep(0.9)
             log.info("data_picker: %s aplicada", data_ddmmaaaa)
             return "ok"
         except Exception as e:
@@ -741,10 +741,10 @@ class BrowserWorker:
                 if not await self._digitar_verificado(page, 683, 160, cpf):
                     return {"status": "ERRO_BROWSER", "erro": "cpf nao digitado"}
                 await asyncio.sleep(random.uniform(0.6, 1.2))
-                # o ocultador (so desafios grandes) e do modo 2captcha — no
-                # proprio o desafio precisa VISIVEL para o solver
-                if os.getenv("CAPTCHA_MODO", "proprio") == "2captcha":
-                    await self._injetar_ocultador(page)
+                # o ocultador (so iframes >300px = o desafio) protege o picker
+                # do desafio auto-aberto; o checkbox (76px) fica visivel.
+                # O solver precisa do desafio VISIVEL: para antes dele.
+                await self._injetar_ocultador(page)
 
                 # ---- modo 2captcha: token humano remoto, injetado fresco no
                 # browser. As tentativas antigas falhavam por TTL (pipeline
