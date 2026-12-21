@@ -97,10 +97,8 @@ async def _startup():
     )
 
 
-@app.get("/app", include_in_schema=False)
-async def dashboard():
-    return FileResponse("static/app.html", media_type="text/html")
-
+# O dashboard vive EXCLUSIVAMENTE na Vercel (checker-rfb.vercel.app).
+# O :8000 deste head e somente o backend para o proxy serverless.
 
 # ============================ MULTIUSUARIO ============================
 

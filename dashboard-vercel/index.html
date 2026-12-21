@@ -37,7 +37,8 @@ tr:hover td{background:#0d1a0d}
 <h2>autenticacao</h2>
 <input id="luser" placeholder="usuario" style="width:100%;margin-bottom:8px">
 <input id="lsenha" type="password" placeholder="senha" style="width:100%;margin-bottom:8px">
-<button onclick="entrar()">entrar</button> <button onclick="registrar()">registrar</button>
+<button onclick="entrar()">entrar</button>
+<p class="cinza">acesso por credenciais — o admin cria os usuarios no painel</p>
 <p id="lmsg" class="cinza"></p>
 </div>
 <div id="app">
@@ -78,7 +79,7 @@ async function api(path,opts={}){opts.headers=Object.assign({'x-token':TOKEN,'Co
 function logout(){TOKEN='';localStorage.clear();location.reload()}
 async function entrar(){const r=await(await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:$('luser').value.trim(),senha:$('lsenha').value})})).json();if(r.ok){TOKEN=r.token;USUARIO=r.usuario;PAPEL=r.papel;localStorage.setItem('tok',TOKEN);localStorage.setItem('usr',USUARIO);localStorage.setItem('papel',PAPEL);iniciar()}else $('lmsg').textContent=r.erro}
 async function registrar(){const r=await(await fetch('/api/auth/registrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:$('luser').value.trim(),senha:$('lsenha').value})})).json();if(r.ok){$('lmsg').innerHTML='<span class="ok">registrado — entrando</span>';entrar()}else $('lmsg').textContent=r.erro}
-function iniciar(){$('login').style.display='none';$('app').style.display='block';$('uuser').textContent=USUARIO;$('upapel').textContent=PAPEL;const y=new Date().getFullYear();for(let i=y;i>=2008;i--){const o=document.createElement('option');o.textContent=i;$('exercicio').appendChild(o)}$('exercicio').value=y;const fa=document.getElementById('fano');if(fa.options.length<=1){for(let i2=y;i2>=2008;i2--){const o2=document.createElement('option');o2.textContent=i2;fa.appendChild(o2)}}if(PAPEL==='admin')$('paineladmin').style.display='block';carregarListas();carregarStats();setInterval(()=>{carregarStats();if(LISTA)carregarItens(true)},6000)}
+function iniciar(){$('login').style.display='none';$('app').style.display='block';$('uuser').textContent=USUARIO;$('upapel').textContent=PAPEL;const y=new Date().getFullYear();for(let i=y;i>=2008;i--){const o=document.createElement('option');o.textContent=i;$('exercicio').appendChild(o)}$('exercicio').value=y;const fa=document.getElementById('fano');if(fa.options.length<=1){for(let i2=y;i2>=2008;i2--){const o2=document.createElement('option');o2.textContent=i2;fa.appendChild(o2)}}if(PAPEL==='admin'){$('paineladmin').style.display='block';carregarAdmin()}carregarListas();carregarStats();setInterval(()=>{carregarStats();if(LISTA)carregarItens(true)},6000)}
 async function carregarStats(){try{const s=await api('/api/stats');$('sstat').textContent=`pendentes ${s.pendentes} | processando ${s.processando}`}catch(e){}}
 async function carregarListas(){const ls=await api('/api/listas');$('listas').innerHTML=ls.length?ls.map(l=>`<div style="padding:6px 0;border-bottom:1px solid #0d1a0d;cursor:pointer" onclick="abrir('${l.id}')">
 <b>${esc(l.nome)}</b> <span class="cinza">${l.usuario}</span><br>
@@ -96,6 +97,11 @@ ITENS=itens;$('finfo').textContent=`${det.nome} :: ${det.processados}/${det.tota
 $('tbody').innerHTML=itens.length?itens.map(i=>`<tr><td>${esc(i.cpf)}</td><td>${esc(i.exercicio||'-')}</td><td><span class="tag ${i.classificacao==='A_RESTITUIR'?'ok':''}">${esc(i.classificacao||'-')}</span></td><td>${esc(i.nome||'-')}</td><td>${esc(i.lote||'-')}</td><td>${esc(i.data_disp||'-')}</td><td>${esc((i.situacao||'-').replace(/<[^>]*>/g,'').slice(0,60))}</td><td>${i.valor_corrigido!=null?('R$ '+i.valor_corrigido):'-'}</td><td>${esc(i.chave_pix||'-')}</td></tr>`).join(''):`<tr><td colspan="9" class="cinza">${auto?'sem mudancas':'nenhum item (aguardando workers)'}</td></tr>`;
 if(!auto)carregarListas()}
 function exportCSV(){const csv='cpf;status;class;nome;lote;liberacao;situacao;valor;chave_pix\n'+ITENS.map(i=>[i.cpf,i.status,i.classificacao,i.nome,i.lote,i.data_disp,(i.situacao||'').replace(/<[^>]*>/g,''),i.valor_corrigido,i.chave_pix].join(';')).join('\n');const a=document.createElement('a');a.href='data:text/csv,'+encodeURIComponent(csv);a.download='resultados.csv';a.click()}
+async function carregarAdmin(){const us=await api('/api/admin/usuarios');
+$('adminbox').innerHTML=`<div class="filtro"><input id="nuser" placeholder="usuario" size="12"><input id="nsenha" type="password" placeholder="senha" size="12"><select id="npapel"><option value="user">user</option><option value="admin">admin</option></select><button onclick="criarUsuario()">criar</button></div><p id="amsg" class="cinza"></p>
+<table><thead><tr><th>usuario</th><th>papel</th><th>criado</th><th></th></tr></thead><tbody>${us.map(u=>`<tr><td>${esc(u.usuario)}</td><td>${esc(u.papel)}</td><td class="cinza">${esc(u.criado)}</td><td>${u.usuario!=='admin'?`<button onclick="apagarUsuario('${esc(u.usuario)}')">apagar</button>`:''}</td></tr>`).join('')}</tbody></table>`}
+async function criarUsuario(){const r=await api('/api/admin/usuarios',{method:'POST',body:JSON.stringify({usuario:$('nuser').value.trim(),senha:$('nsenha').value,papel:$('npapel').value})});$('amsg').innerHTML=r.ok?'<span class="ok">usuario criado — ja pode logar</span>':'<span class="err">'+esc(r.erro||r.detail||'erro')+'</span>';if(r.ok){$('nuser').value='';$('nsenha').value='';carregarAdmin()}}
+async function apagarUsuario(u){if(!confirm('apagar '+u+' e as listas dele?'))return;const r=await api('/api/admin/usuarios/'+encodeURIComponent(u),{method:'DELETE'});$('amsg').innerHTML=r.ok?'<span class="ok">apagado</span>':'<span class="err">'+esc(r.erro||r.detail||'erro')+'</span>';carregarAdmin()}
 if(TOKEN)iniciar();else $('login').style.display='block';
 (async()=>{try{const d=await(await fetch('/v1/exercicios')).json();const s=$('exercicio');if(s.options.length===0)d.exercicios.forEach(y=>{const o=document.createElement('option');o.textContent=y;s.appendChild(o)})}catch(e){}})();
 </script></body></html>
