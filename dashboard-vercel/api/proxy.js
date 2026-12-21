@@ -1,6 +1,6 @@
 // Proxy serverless: browser (HTTPS na Vercel) -> API head (Vultr)
 // BACKEND_URL e opcional (default: head de Sao Paulo)
-const BACKEND = process.env.BACKEND_URL || "http://216.238.120.245:8000";
+const BACKEND = process.env.BACKEND_URL || "http://216.128.172.120:8000";
 
 export const maxDuration = 30; // margem para cold-start do Mongo no head
 

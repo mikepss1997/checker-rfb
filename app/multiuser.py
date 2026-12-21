@@ -98,6 +98,31 @@ def auth(token: str) -> dict | None:
     return {"usuario": u["usuario"], "papel": u.get("papel", "user")}
 
 
+def apagar_usuario(usuario: str) -> dict:
+    """Remove o usuario e as listas/consultas dele. O admin principal
+    (o do env ADMIN_USER) nao pode ser apagado."""
+    admin_principal = os.environ.get("ADMIN_USER", "admin")
+    if usuario == admin_principal:
+        return {"ok": False, "erro": "o admin principal nao pode ser apagado"}
+    if not db().usuarios.find_one({"usuario": usuario}):
+        return {"ok": False, "erro": "usuario nao existe"}
+    listas_ids = [l["_id"] for l in db().listas.find({"usuario": usuario}, {"_id": 1})]
+    if listas_ids:
+        db().consultas.delete_many({"lista_id": {"$in": listas_ids}})
+        db().listas.delete_many({"usuario": usuario})
+    db().usuarios.delete_one({"usuario": usuario})
+    return {"ok": True}
+
+
+def listar_usuarios() -> list[dict]:
+    out = []
+    for x in db().usuarios.find({}, {"senha_hash": 0}).sort("criado", 1):
+        out.append({"usuario": x["usuario"], "papel": x.get("papel", "user"),
+                    "criado": str(x.get("criado"))[:19],
+                    "token_ativo": bool(x.get("token"))})
+    return out
+
+
 # ------------------------------------------------------------ listas
 
 def criar_lista(usuario: str, nome: str, exercicio: int, itens: list[dict]) -> dict:

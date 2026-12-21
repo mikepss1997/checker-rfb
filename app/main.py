@@ -109,12 +109,22 @@ class AuthIn(BaseModel):
     senha: str
 
 
+class UsuarioIn(BaseModel):
+    usuario: str
+    senha: str
+    papel: str = "user"
+
+
 def _user_from_req(request: Request):
     return multiuser.auth(request.headers.get("x-token", ""))
 
 
 @app.post("/api/auth/registrar")
-def auth_registrar(body: AuthIn):
+def auth_registrar(body: AuthIn, request: Request):
+    u = _user_from_req(request)
+    if not u or u["papel"] != "admin":
+        raise HTTPException(status_code=403,
+                            detail="registro somente pelo admin (painel)")
     return multiuser.registrar(body.usuario.strip(), body.senha)
 
 
@@ -209,11 +219,23 @@ def admin_usuarios(request: Request):
     u = _user_from_req(request)
     if not u or u["papel"] != "admin":
         raise HTTPException(status_code=403, detail="somente admin")
-    out = []
-    for x in multiuser.db().usuarios.find({}, {"senha_hash": 0}):
-        out.append({"usuario": x["usuario"], "papel": x.get("papel"),
-                    "criado": str(x.get("criado"))[:19]})
-    return out
+    return multiuser.listar_usuarios()
+
+
+@app.post("/api/admin/usuarios")
+def admin_criar_usuario(body: UsuarioIn, request: Request):
+    u = _user_from_req(request)
+    if not u or u["papel"] != "admin":
+        raise HTTPException(status_code=403, detail="somente admin")
+    return multiuser.registrar(body.usuario.strip(), body.senha, body.papel)
+
+
+@app.delete("/api/admin/usuarios/{usuario}")
+def admin_apagar_usuario(usuario: str, request: Request):
+    u = _user_from_req(request)
+    if not u or u["papel"] != "admin":
+        raise HTTPException(status_code=403, detail="somente admin")
+    return multiuser.apagar_usuario(usuario)
 
 
 @app.get("/worker/stats")
