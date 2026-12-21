@@ -599,6 +599,75 @@ class BrowserWorker:
                 if botao in ("verificar", "proximo", "next"):
                     await self._click(page, x=x + w - 55, y=y + h - 28)
                     await asyncio.sleep(1.5)
+                # apos 2 rodadas de imagem sem conclusao: o menu (tres pontos)
+                # -> o desafio de ACESSIBILIDADE (texto) — o Gemini le a
+                # pergunta e digita a resposta (precisao ~100%)
+                if rodada >= 2:
+                    try:
+                        await self._click(page, x=x + 28, y=y + h - 28)
+                        await asyncio.sleep(2)
+                        img2 = await asyncio.wait_for(
+                            page.screenshot(clip=clip), timeout=20)
+                        resp2 = await asyncio.wait_for(
+                            client.aio.models.generate_content(
+                                model="gemini-3.5-flash-lite",
+                                contents=["Imagem do rodape de um painel com "
+                                          "um menu aberto (lista de opcoes). "
+                                          "Localize a opcao de DESAFIO DE "
+                                          "ACESSIBILIDADE. Devolva SOMENTE "
+                                          'JSON: {"item": {"x": <px>, "y": '
+                                          "<py>}} com o centro do item; se "
+                                          'nao houver, {"item": null}.',
+                                          gtypes.Part.from_bytes(
+                                              data=img2,
+                                              mime_type="image/png")],
+                                config=gtypes.GenerateContentConfig(
+                                    temperature=0)), timeout=45)
+                        m2 = re.search(r"\{.*\}", resp2.text or "", re.S)
+                        item = (json.loads(m2.group(0)).get("item")
+                                if m2 else None)
+                        if item and item.get("x") is not None:
+                            await self._click(page, x=x + int(item["x"]),
+                                              y=y + int(item["y"]))
+                            await asyncio.sleep(2.5)
+                            img3 = await asyncio.wait_for(
+                                page.screenshot(clip=clip), timeout=20)
+                            resp3 = await asyncio.wait_for(
+                                client.aio.models.generate_content(
+                                    model="gemini-3.5-flash-lite",
+                                    contents=["Painel de desafio por TEXTO: "
+                                              "uma pergunta e um campo de "
+                                              "digitacao. LEIA a pergunta, "
+                                              "determine a resposta curta e "
+                                              "devolva SOMENTE JSON: "
+                                              '{"resposta": "<texto>", '
+                                              '"campo": {"x": <px>, "y": '
+                                              "<py>}} — campo = o centro da "
+                                              "caixa de digitacao.",
+                                              gtypes.Part.from_bytes(
+                                                  data=img3,
+                                                  mime_type="image/png")],
+                                    config=gtypes.GenerateContentConfig(
+                                        temperature=0)), timeout=45)
+                            m3 = re.search(r"\{.*\}", resp3.text or "", re.S)
+                            if m3:
+                                plano3 = json.loads(m3.group(0))
+                                campo = plano3.get("campo") or {}
+                                if campo.get("x") is not None:
+                                    await self._click(
+                                        page, x=x + int(campo["x"]),
+                                        y=y + int(campo["y"]))
+                                    await asyncio.sleep(0.5)
+                                    await page.keyboard.insert_text(
+                                        str(plano3.get("resposta", ""))[:60])
+                                    await asyncio.sleep(0.8)
+                                    await self._click(page, x=x + w - 55,
+                                                      y=y + h - 28)
+                                    await asyncio.sleep(3)
+                                    log.info("a11y texto: resposta enviada")
+                    except Exception as e:
+                        log.warning("a11y menu: %s",
+                                    str(e)[:90] or type(e).__name__)
             except Exception as e:
                 log.warning("solver desafio: %s",
                             str(e)[:90] or type(e).__name__)
