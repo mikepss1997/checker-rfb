@@ -483,17 +483,15 @@ class BrowserWorker:
         client = self._gclient
         prazo = time.time() + prazo_s
         prompt = ("Analise a imagem: um painel com uma instrucao escrita no "
-                  "topo (por exemplo, identificar animais ou objetos com uma "
-                  "caracteristica). LEIA A INSTRUCAO LITERALMENTE: se ela "
-                  "pedir 'o animal' ou 'o objeto' (SINGULAR), a resposta "
-                  "correta tem EXATAMENTE 1 clique; se pedir plural, clique "
-                  "em todos que atendem. Nao inclua extras. "
-                  "DEPOIS devolva SOMENTE JSON: "
+                  "topo. PASSO 1: transcreva a instrucao. PASSO 2: descreva "
+                  "cada objeto visivel e diga se atende EXATAMENTE a "
+                  "instrucao (leia o singular/plural literalmente; nao "
+                  "inclua extras). PASSO 3: devolva SOMENTE JSON final: "
                   '{"cliques": [{"x": <pixel_x>, "y": <pixel_y>}], '
                   '"botao": "proximo"|"verificar"|"nenhum"} — o centro exato '
-                  "de CADA objeto que atende, em pixels da imagem; se nenhum "
-                  "atende, cliques vazio. O campo botao = o botao da base do "
-                  "painel a apertar depois dos cliques.")
+                  "de cada objeto aprovado, em pixels da imagem; se nenhum "
+                  "atende, cliques vazio. O botao = o da base do painel a "
+                  "apertar depois dos cliques.")
 
         async def _rect_desafio():
             return await asyncio.wait_for(page.evaluate("""() => {
@@ -557,7 +555,9 @@ class BrowserWorker:
                             client.aio.models.generate_content(
                                 model=modelo,
                                 contents=[prompt, gtypes.Part.from_bytes(
-                                    data=img_bytes, mime_type="image/png")]),
+                                    data=img_bytes, mime_type="image/png")],
+                            config=gtypes.GenerateContentConfig(
+                                temperature=0)),
                             timeout=45)
                         txt = resp.text or ""
                         if txt.strip():
