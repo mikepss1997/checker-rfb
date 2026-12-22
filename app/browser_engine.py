@@ -738,7 +738,8 @@ class BrowserWorker:
                         await ctx.add_cookies([{"name": "hc_accessibility",
                                                 "value": val_a11y,
                                                 "domain": ".hcaptcha.com",
-                                                "path": "/", "secure": True}])
+                                                "path": "/", "secure": True,
+                                                "sameSite": "None"}])
                         log.info("cookie a11y injetado")
                     except Exception as e:
                         log.warning("a11y cookie falhou: %s", str(e)[:80])
