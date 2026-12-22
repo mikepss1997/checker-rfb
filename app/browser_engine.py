@@ -533,6 +533,11 @@ class BrowserWorker:
                         log.info("iframes: %s", ifs)
                     except Exception as e:
                         log.info("iframes dump falhou: %s", str(e)[:60])
+                # widget mudo (o getcaptcha passivo falhou no load): re-click
+                # o checkbox a cada ~16s ate o desafio abrir ou o token sair
+                if itera % 8 == 0:
+                    await self._click(page, x=560, y=409)
+                    log.info("solver: re-click checkbox (widget mudo)")
                 await asyncio.sleep(2)
                 continue
             x, y = int(rect["x"]), int(rect["y"])
