@@ -561,6 +561,7 @@ class BrowserWorker:
                             timeout=45)
                         txt = resp.text or ""
                         if txt.strip():
+                            log.info("gemini[%s]: %s", modelo, txt[:220])
                             break
                         log.warning("gemini %s: resposta vazia", modelo)
                     except Exception as e:
@@ -589,6 +590,9 @@ class BrowserWorker:
                            or plano.get("pontos") or [])
                 log.info("desafio rect=(%s,%s %sx%s) -> %d clique(s)",
                          int(x), int(y), int(w), int(h), len(cliques))
+                for i, c in enumerate(cliques):
+                    log.info("  clique %d: pagina=(%d,%d)", i,
+                             x + int(c.get("x", 0)), y + int(c.get("y", 0)))
                 for c in cliques:
                     cx, cy = x + int(c.get("x", 0)), y + int(c.get("y", 0))
                     if 0 < cx < 1366 and 0 < cy < 900:
