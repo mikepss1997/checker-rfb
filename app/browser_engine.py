@@ -599,6 +599,13 @@ class BrowserWorker:
                 if botao in ("verificar", "proximo", "next"):
                     await self._click(page, x=x + w - 55, y=y + h - 28)
                     await asyncio.sleep(1.5)
+                try:
+                    await asyncio.wait_for(page.screenshot(
+                        clip=clip,
+                        path=f"/tmp/opencode/desafio_pos_{self.worker_id}.png"),
+                        timeout=20)
+                except Exception:
+                    pass
                 # apos 2 rodadas de imagem sem conclusao: o menu (tres pontos)
                 # -> o desafio de ACESSIBILIDADE (texto) — o Gemini le a
                 # pergunta e digita a resposta (precisao ~100%)
